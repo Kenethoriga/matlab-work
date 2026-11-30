@@ -1,6 +1,6 @@
 function H = hud_create(fig)
-% HUD_CREATE  High-contrast carved-stone & gold temple HUD with dynamic
-%             chamber accents, drop-shadowed text, and gilded story scrolls.
+% HUD_CREATE  High-contrast carved-stone & gold temple HUD with a 4-tier
+%             responsive typography system (Title, Scroll, HUD Sans, Math Mono).
 
     gold      = [0.98 0.83 0.46];
     goldD     = [0.62 0.48 0.22];
@@ -12,7 +12,12 @@ function H = hud_create(fig)
     H.ax = axes('Parent', fig, 'Position', [0 0 1 1], 'XLim', [0 1], 'YLim', [0 1], ...
         'Visible', 'off', 'HitTest', 'off');
     hold(H.ax, 'on');
-    heads = gobjects(0);
+
+    % Track typography groups for automatic font styling & responsive scaling
+    titleGrp  = gobjects(0);
+    scrollGrp = gobjects(0);
+    hudGrp    = gobjects(0);
+    mathGrp   = gobjects(0);
 
     %% 1. Top Ribbon, Bottom Bar & Corner Brackets (Opaque for High FPS)
     rectp(H.ax, 0, 0.874, 1, 0.126, [0.028 0.025 0.034], 1.0, 'none');
@@ -29,21 +34,22 @@ function H = hud_create(fig)
     corner(H.ax, 0.992, 0.990, -1, -1, gold * 0.88, 0.034, 0.058);
 
     %% 2. Carved Title, Subtitle & Quest (With Drop Shadows)
-    heads(end+1) = text(H.ax, 0.0225, 0.9535, 'M A T H   T E M P L E   R U N', 'Color', [0 0 0], ...
+    tSh = text(H.ax, 0.0225, 0.9535, 'M A T H   T E M P L E   R U N', 'Color', [0 0 0], ...
         'FontSize', 16.5, 'FontWeight', 'bold', 'Interpreter', 'none');
     H.title = text(H.ax, 0.020, 0.956, 'M A T H   T E M P L E   R U N', 'Color', gold, ...
         'FontSize', 16.5, 'FontWeight', 'bold', 'Interpreter', 'none');
-    heads(end+1) = H.title;
+    titleGrp = [titleGrp, tSh, H.title];
 
     H.subSh = text(H.ax, 0.0215, 0.9015, '', 'Color', [0 0 0], ...
-        'FontSize', 11.2, 'FontWeight', 'bold', 'Interpreter', 'none');
+        'FontSize', 11.0, 'FontWeight', 'bold', 'Interpreter', 'none');
     H.sub   = text(H.ax, 0.020,  0.903,  '', 'Color', parchment, ...
-        'FontSize', 11.2, 'FontWeight', 'bold', 'Interpreter', 'none');
+        'FontSize', 11.0, 'FontWeight', 'bold', 'Interpreter', 'none');
 
     H.questSh = text(H.ax, 0.0215, 0.8405, '', 'Color', [0 0 0], ...
-        'FontSize', 11.5, 'FontWeight', 'bold', 'Interpreter', 'none');
+        'FontSize', 11.2, 'FontWeight', 'bold', 'Interpreter', 'none');
     H.quest   = text(H.ax, 0.020,  0.842,  '', 'Color', gold, ...
-        'FontSize', 11.5, 'FontWeight', 'bold', 'Interpreter', 'none');
+        'FontSize', 11.2, 'FontWeight', 'bold', 'Interpreter', 'none');
+    hudGrp = [hudGrp, H.subSh, H.sub, H.questSh, H.quest];
 
     %% 3. Four Chamber Seals (Top Center)
     H.pip = gobjects(1, 4);
@@ -51,43 +57,44 @@ function H = hud_create(fig)
     rn = {'I', 'II', 'III', 'IV'};
     for k = 1:4
         H.pip(k) = diamond(H.ax, px(k), 0.950, 0.021, 0.036, [0.44 0.39 0.32], gold);
-        heads(end+1) = text(H.ax, px(k), 0.950, rn{k}, 'Color', [0.05 0.04 0.04], ...
-            'FontSize', 10, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
+        titleGrp(end+1) = text(H.ax, px(k), 0.950, rn{k}, 'Color', [0.05 0.04 0.04], ...
+            'FontSize', 10.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
     end
-    heads(end+1) = text(H.ax, 0.5, 0.893, 'THE FOUR SEALS  (IV IS THE HIDDEN VAULT)', ...
+    hudGrp(end+1) = text(H.ax, 0.5, 0.893, 'THE FOUR SEALS  (IV IS THE HIDDEN VAULT)', ...
         'Color', [0.88 0.80 0.64], 'FontSize', 8.5, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
 
     %% 4. Score, Stats & Camera Badge
-    H.scoreSh = text(H.ax, 0.9815, 0.9535, '', 'Color', [0 0 0], 'FontSize', 16.0, ...
+    H.scoreSh = text(H.ax, 0.9815, 0.9535, '', 'Color', [0 0 0], 'FontSize', 15.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'Interpreter', 'none');
-    H.score   = text(H.ax, 0.980,  0.955,  '', 'Color', [1.0 0.90 0.52], 'FontSize', 16.0, ...
+    H.score   = text(H.ax, 0.980,  0.955,  '', 'Color', [1.0 0.90 0.52], 'FontSize', 15.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'Interpreter', 'none');
-    heads(end+1) = H.scoreSh; heads(end+1) = H.score;
+    titleGrp = [titleGrp, H.scoreSh, H.score];
 
-    H.stats = text(H.ax, 0.980, 0.903, '', 'Color', parchment, 'FontSize', 11.0, ...
+    H.stats = text(H.ax, 0.980, 0.903, '', 'Color', parchment, 'FontSize', 10.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'Interpreter', 'none');
-    H.view  = text(H.ax, 0.980, 0.098, '', 'Color', cyan, 'FontSize', 10.0, ...
+    H.view  = text(H.ax, 0.980, 0.098, '', 'Color', cyan, 'FontSize', 9.8, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'right', 'Interpreter', 'none', ...
         'BackgroundColor', [0.03 0.03 0.04], 'EdgeColor', goldD * 0.8, 'Margin', 4);
+    hudGrp = [hudGrp, H.stats, H.view];
 
     %% 5. Message, "Seal Broken" & Walk Prompts
-    H.msg = text(H.ax, 0.5, 0.802, '', 'Color', parchment, 'FontSize', 12.5, 'FontWeight', 'bold', ...
+    H.msg = text(H.ax, 0.5, 0.802, '', 'Color', parchment, 'FontSize', 12.0, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none', 'BackgroundColor', [0.05 0.045 0.05], ...
         'EdgeColor', gold * 0.85, 'Margin', 8, 'LineWidth', 1.4, 'Visible', 'off');
-    heads(end+1) = H.msg;
 
     H.bannerShadow = text(H.ax, 0.503, 0.637, 'T H E   S E A L   I S   B R O K E N !', 'Color', [0 0 0], ...
         'FontSize', 26, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'Visible', 'off');
     H.banner = text(H.ax, 0.500, 0.640, 'T H E   S E A L   I S   B R O K E N !', 'Color', gold, ...
         'FontSize', 26, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'Visible', 'off');
-    heads(end+1) = H.banner; heads(end+1) = H.bannerShadow;
+    titleGrp = [titleGrp, H.banner, H.bannerShadow];
 
     H.walk = text(H.ax, 0.5, 0.125, ['Approach the arcane sign   ' mid '   W A S D or Arrow Keys'], ...
-        'Color', parchment, 'FontSize', 12.0, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+        'Color', parchment, 'FontSize', 11.8, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
         'Interpreter', 'none', 'BackgroundColor', [0.05 0.045 0.05], 'EdgeColor', gold * 0.82, 'Margin', 8, 'LineWidth', 1.3);
+    hudGrp = [hudGrp, H.msg, H.walk];
 
-    %% 6. Gilded Riddle & Answer Tablet (Left Panel — Wide & Overflow-Safe)
+    %% 6. Gilded Riddle & Answer Tablet (Left Panel)
     x0 = 0.020; y0 = 0.098; w = 0.326; h = 0.492;
     cx = x0 + w / 2;
     P  = gobjects(1, 0);
@@ -101,17 +108,17 @@ function H = hud_create(fig)
         0.008, 'none', 0.0, goldD * 0.85, 0.8);
     P(end+1) = H.cardInner;
 
-    H.cHead = text(H.ax, cx, y0 + h - 0.040, '', 'Color', gold, 'FontSize', 13.0, ...
+    H.cHead = text(H.ax, cx, y0 + h - 0.040, '', 'Color', gold, 'FontSize', 13.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    heads(end+1) = H.cHead; P(end+1) = H.cHead;
+    titleGrp(end+1) = H.cHead; P(end+1) = H.cHead;
 
-    H.cChamber = text(H.ax, cx, y0 + h - 0.072, '', 'Color', cyan, 'FontSize', 10.2, ...
+    H.cChamber = text(H.ax, cx, y0 + h - 0.072, '', 'Color', cyan, 'FontSize', 10.0, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cChamber;
+    hudGrp(end+1) = H.cChamber; P(end+1) = H.cChamber;
 
-    H.cWhisper = text(H.ax, cx, y0 + h - 0.104, '', 'Color', [0.90 0.83 0.70], 'FontSize', 9.0, ...
+    H.cWhisper = text(H.ax, cx, y0 + h - 0.104, '', 'Color', [0.92 0.85 0.72], 'FontSize', 9.2, ...
         'FontAngle', 'italic', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cWhisper;
+    scrollGrp(end+1) = H.cWhisper; P(end+1) = H.cWhisper;
 
     yd = y0 + h - 0.132;
     P(end+1) = line(H.ax, [x0 + 0.022, cx - 0.016], [yd yd], 'Color', goldD, 'LineWidth', 1.0);
@@ -119,31 +126,34 @@ function H = hud_create(fig)
     H.cardGem = diamond(H.ax, cx, yd, 0.006, 0.010, gold, gold);
     P(end+1) = H.cardGem;
 
-    H.cA = text(H.ax, cx, y0 + 0.305, '', 'Color', [1.0 0.98 0.92], 'FontSize', 15.8, ...
+    % Tabular monospace math lines so matrices & equations align sharply
+    H.cA = text(H.ax, cx, y0 + 0.305, '', 'Color', [1.0 0.98 0.92], 'FontSize', 13.8, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cA;
-    H.cB = text(H.ax, cx, y0 + 0.252, '', 'Color', [0.92 0.95 1.00], 'FontSize', 14.5, ...
+    H.cB = text(H.ax, cx, y0 + 0.252, '', 'Color', [0.90 0.95 1.00], 'FontSize', 13.2, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cB;
-    H.cAsk = text(H.ax, cx, y0 + 0.198, '', 'Color', gold, 'FontSize', 11.5, ...
-        'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cAsk;
+    mathGrp = [mathGrp, H.cA, H.cB];
+    P = [P, H.cA, H.cB];
 
-    P(end+1) = text(H.ax, cx, y0 + 0.156, 'TYPE ANSWER  &  PRESS [ENTER]', ...
-        'Color', [0.76 0.88 0.94], 'FontSize', 8.8, 'FontWeight', 'bold', ...
+    H.cAsk = text(H.ax, cx, y0 + 0.198, '', 'Color', gold, 'FontSize', 11.2, ...
+        'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
+    hudGrp(end+1) = H.cAsk; P(end+1) = H.cAsk;
+
+    lblEnter = text(H.ax, cx, y0 + 0.156, 'TYPE ANSWER  &  PRESS [ENTER]', ...
+        'Color', [0.76 0.88 0.94], 'FontSize', 8.6, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
+    hudGrp(end+1) = lblEnter; P(end+1) = lblEnter;
 
     H.ansBox = grad_tablet(H.ax, x0 + 0.024, y0 + 0.074, w - 0.048, 0.066, 0.006, ...
         [0.03 0.055 0.08], [0.055 0.095 0.135], 1.0, cyan * 0.95, 1.6);
     P(end+1) = H.ansBox;
 
-    H.cAns = text(H.ax, cx, y0 + 0.107, '', 'Color', [1.0 0.98 0.92], 'FontSize', 17.5, ...
+    H.cAns = text(H.ax, cx, y0 + 0.107, '', 'Color', [1.0 0.98 0.92], 'FontSize', 16.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cAns;
+    mathGrp(end+1) = H.cAns; P(end+1) = H.cAns;
 
-    H.cHint = text(H.ax, cx, y0 + 0.036, '', 'Color', [0.98 0.84 0.50], 'FontSize', 9.2, ...
+    H.cHint = text(H.ax, cx, y0 + 0.036, '', 'Color', [0.98 0.84 0.50], 'FontSize', 9.0, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    P(end+1) = H.cHint;
+    hudGrp(end+1) = H.cHint; P(end+1) = H.cHint;
 
     H.cardParts = P;
 
@@ -156,9 +166,9 @@ function H = hud_create(fig)
     H.help = text(H.ax, 0.5, 0.034, ...
         ['MOVE [W A S D]' sep 'ANSWER [0-9]' sep 'CONFIRM [ENTER]' sep ...
          'CAMERA [V]' sep 'NEW RIDDLE [R]' sep 'SNAPSHOT [P]' sep 'EXIT [ESC]'], ...
-        'Color', [0.98 0.88 0.62], 'FontSize', 10.0, 'FontWeight', 'bold', ...
+        'Color', [0.98 0.88 0.62], 'FontSize', 9.8, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    heads(end+1) = H.help;
+    hudGrp(end+1) = H.help;
 
     %% 8. Story Opening Screens (Chambers I - IV & Victory Epilogue)
     nl = char(10);
@@ -209,12 +219,12 @@ function H = hud_create(fig)
     I(end+1) = diamond(H.ax, 0.905, 0.120, 0.008, 0.015, gold, gold);
 
     H.introTitleSh = text(H.ax, 0.5025, 0.842, 'T H E   T E M P L E   O F   N U M B E R S', ...
-        'Color', [0 0 0], 'FontSize', 21.5, 'FontWeight', 'bold', ...
+        'Color', [0 0 0], 'FontSize', 21.0, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
     H.introTitle = text(H.ax, 0.500, 0.845, 'T H E   T E M P L E   O F   N U M B E R S', ...
-        'Color', gold, 'FontSize', 21.5, 'FontWeight', 'bold', ...
+        'Color', gold, 'FontSize', 21.0, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    heads(end+1) = H.introTitleSh; heads(end+1) = H.introTitle;
+    titleGrp = [titleGrp, H.introTitleSh, H.introTitle];
 
     I(end+1) = line(H.ax, [0.18 0.455], [0.785 0.785], 'Color', goldD, 'LineWidth', 1.2);
     I(end+1) = line(H.ax, [0.545 0.82], [0.785 0.785], 'Color', goldD, 'LineWidth', 1.2);
@@ -223,9 +233,9 @@ function H = hud_create(fig)
     I(end+1) = diamond(H.ax, 0.532, 0.785, 0.005, 0.009, goldD, goldD);
 
     H.introSub = text(H.ax, 0.5, 0.735, ['CHAPTER I   ' mid '   THE GATE OF DIRECTION'], ...
-        'Color', [0.94 0.82 0.58], 'FontSize', 12.2, 'FontWeight', 'bold', ...
+        'Color', [0.94 0.82 0.58], 'FontSize', 12.0, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    heads(end+1) = H.introSub;
+    hudGrp(end+1) = H.introSub;
 
     I(end+1) = grad_tablet(H.ax, 0.095, 0.225, 0.810, 0.480, 0.016, ...
         [0.13 0.105 0.085], [0.055 0.045 0.042], 1.0, gold * 0.85, 1.3);
@@ -235,44 +245,54 @@ function H = hud_create(fig)
     I(end+1) = diamond(H.ax, 0.5, 0.680, 0.005, 0.009, gold, gold);
     I(end+1) = diamond(H.ax, 0.5, 0.252, 0.005, 0.009, gold, gold);
 
-    H.introBodySh = text(H.ax, 0.502, 0.654, '', 'Color', [0.02 0.01 0.01], 'FontSize', 16.0, ...
+    H.introBodySh = text(H.ax, 0.502, 0.654, '', 'Color', [0.02 0.01 0.01], 'FontSize', 15.8, ...
         'FontAngle', 'italic', 'HorizontalAlignment', 'center', ...
         'VerticalAlignment', 'top', 'Interpreter', 'none');
-    H.introBody = text(H.ax, 0.500, 0.657, '', 'Color', [0.98 0.91 0.74], 'FontSize', 16.0, ...
+    H.introBody = text(H.ax, 0.500, 0.657, '', 'Color', [0.98 0.91 0.74], 'FontSize', 15.8, ...
         'FontAngle', 'italic', 'HorizontalAlignment', 'center', ...
         'VerticalAlignment', 'top', 'Interpreter', 'none');
+    scrollGrp = [scrollGrp, H.introBodySh, H.introBody];
 
     I(end+1) = grad_tablet(H.ax, 0.24, 0.125, 0.52, 0.072, 0.008, ...
         [0.05 0.085 0.11], [0.03 0.05 0.07], 1.0, cyan * 0.85, 1.3);
     H.introHint = text(H.ax, 0.5, 0.161, 'PRESS  [ENTER]  OR  [W]  TO  CONTINUE', ...
-        'Color', cyan, 'FontSize', 11.2, 'FontWeight', 'bold', ...
+        'Color', cyan, 'FontSize', 10.8, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none');
-    heads(end+1) = H.introHint;
+    hudGrp(end+1) = H.introHint;
 
     H.intro = [I, H.introTitleSh, H.introTitle, H.introSub, H.introBodySh, H.introBody, H.introHint];
     set(H.intro, 'Visible', 'off');
 
-    %% 9. Ancient Temple & Manuscript Typography
+    %% 9. Apply 4-Tier Typography & Responsive Normalized Font Scaling
     try
         fonts = listfonts;
-        ancient = pickfont(fonts, { ...
-            'Cinzel', 'Trajan Pro', 'Copperplate Gothic Bold', 'Palatino Linotype', 'Georgia'});
-        scrollFont = pickfont(fonts, { ...
-            'Palatino Linotype', 'Book Antiqua', 'Georgia', 'Times New Roman'});
-        bodySerif = pickfont(fonts, { ...
-            'Georgia', 'Palatino Linotype', 'Cambria', 'Times New Roman'});
+        H.fonts.title  = pickfont(fonts, {'Cinzel', 'Trajan Pro', 'Palatino Linotype', 'Sylfaen', 'Constantia', 'Georgia'});
+        H.fonts.scroll = pickfont(fonts, {'Book Antiqua', 'Palatino Linotype', 'Constantia', 'Georgia', 'Times New Roman'});
+        H.fonts.hud    = pickfont(fonts, {'Segoe UI', 'Bahnschrift', 'Candara', 'Calibri', 'Arial'});
+        H.fonts.math   = pickfont(fonts, {'Consolas', 'Cascadia Code', 'Lucida Console', 'Courier New'});
 
-        t = findall(H.ax, 'Type', 'text');
-        if ~isempty(bodySerif),  set(t, 'FontName', bodySerif); end
-        if ~isempty(ancient),    set(heads(ishandle(heads)), 'FontName', ancient); end
-        if ~isempty(scrollFont)
-            set([H.introBody, H.introBodySh], 'FontName', scrollFont);
-        end
+        apply_font_group(titleGrp,  H.fonts.title);
+        apply_font_group(scrollGrp, H.fonts.scroll);
+        apply_font_group(hudGrp,    H.fonts.hud);
+        apply_font_group(mathGrp,   H.fonts.math);
     catch
     end
 end
 
 %% Local Helpers
+function apply_font_group(handles, fontName)
+    for k = 1:numel(handles)
+        h = handles(k);
+        if ishandle(h)
+            pt = get(h, 'FontSize');
+            if ~isempty(fontName)
+                set(h, 'FontName', fontName);
+            end
+            set(h, 'FontUnits', 'normalized', 'FontSize', pt / 405);
+        end
+    end
+end
+
 function f = pickfont(fonts, wanted)
     f = '';
     for c = wanted
