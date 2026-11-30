@@ -1,6 +1,6 @@
 function S = build_chamber3(ax, lite)
-% BUILD_CHAMBER3  Chamber III: The Void (Optimized Cosmic Cavern, Swirling
-%                 Purple Vortex, Heavenly Bodies, Rocky Floor & Astral Gate).
+% BUILD_CHAMBER3  Chamber III: The Void (Rich Cosmic Cavern, Swirling Vortex,
+%                 Planets, Comet, Floating Asteroids, Astral Arches & Gate).
 
     if nargin < 2, lite = false; end
     S.lite = lite;
@@ -11,34 +11,31 @@ function S = build_chamber3(ax, lite)
         'SortMethod', 'depth', 'Clipping', 'off');
     hold(ax, 'on');
 
-    % 6 floating astral lantern positions lining the stone path
     TP = [-2.45  1.0 2.45;  2.45  1.0 2.45;
           -2.45  6.0 2.45;  2.45  6.0 2.45;
           -2.45 14.0 2.45;  2.45 14.0 2.45];
     S.TP = TP;
 
-    % Cosmic Void Palette
     voidStone = [0.10 0.08 0.16];
     slate     = [0.15 0.11 0.24];
     amethyst  = [0.58 0.22 0.95];
     cyanGlow  = [0.32 0.92 1.00];
     gold      = [0.92 0.76 0.34];
 
-    %% 1. Deep Starfield (Toned Down Count)
-    ns = 130 - 50 * lite;
+    %% 1. Multi-Tone Deep Starfield
+    ns = 160 - 50 * lite;
     sx = -26 + 52 * mod(sin((1:ns) * 12.9898) * 43758.5453, 1);
     sy =  14 + 20 * mod(sin((1:ns) * 78.233)  * 43758.5453, 1);
     sz =  -2 + 22 * mod(sin((1:ns) * 37.719)  * 43758.5453, 1);
-    plot3(ax, sx(1:2:end), sy(1:2:end), sz(1:2:end), '.', ...
-        'Color', [0.92 0.88 1.00], 'MarkerSize', 5.0);
-    plot3(ax, sx(2:2:end), sy(2:2:end), sz(2:2:end), '.', ...
-        'Color', [0.58 0.78 1.00], 'MarkerSize', 3.5);
+    plot3(ax, sx(1:3:end), sy(1:3:end), sz(1:3:end), '.', 'Color', [0.95 0.92 1.00], 'MarkerSize', 5.5);
+    plot3(ax, sx(2:3:end), sy(2:3:end), sz(2:3:end), '.', 'Color', [0.52 0.84 1.00], 'MarkerSize', 4.0);
+    plot3(ax, sx(3:3:end), sy(3:3:end), sz(3:3:end), '.', 'Color', [0.88 0.55 1.00], 'MarkerSize', 3.5);
 
-    %% 2. Swirling Purple-Magenta Cosmic Vortex Backdrop (Lighter Grid)
+    %% 2. Swirling Purple-Magenta Cosmic Vortex Backdrop
     vo = [0, 26.5, 6.8];
     S.void.origin = vo;
 
-    nr = 12 - 3 * lite;
+    nr = 14 - 4 * lite;
     nt = 24 - 6 * lite;
     [R, Th] = meshgrid(linspace(0.08, 13.5, nr), linspace(0, 2*pi, nt));
     Vx = vo(1) + R .* cos(Th);
@@ -54,14 +51,12 @@ function S = build_chamber3(ax, lite)
     Cv(:, :, 1) = min(1, 0.04 + 0.55 * halo .* (0.65 + 0.35 * spiral) + 0.92 * core);
     Cv(:, :, 2) = min(1, 0.01 + 0.16 * halo .* (0.55 + 0.45 * spiral) + 0.80 * core);
     Cv(:, :, 3) = min(1, 0.08 + 0.88 * halo .* (0.70 + 0.30 * spiral) + 0.96 * core);
-    edgeFade = max(0, 1 - rn.^2.4);
-    Cv = Cv .* edgeFade;
+    Cv = Cv .* max(0, 1 - rn.^2.4);
 
     S.vortex = surf(ax, Vx, Vy, Vz, Cv, 'FaceColor', 'interp', ...
         'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 3. Heavenly Bodies (Low-Poly, No Alpha-Sorting Lag)
-    % (A) Ringed Violet-Gold Gas Giant (upper-left)
+    %% 3. Heavenly Bodies (Gas Giant, Ice Moon, Dwarf Planet & Streaking Comet)
     [Vp, Fp] = prim_sphere(2.15, 14);
     tLat = (Vp(:, 3) + 2.15) / 4.30;
     band = 0.5 + 0.5 * sin(tLat * 18);
@@ -70,13 +65,11 @@ function S = build_chamber3(ax, lite)
         'Faces', Fp, 'FaceVertexCData', Cp, 'FaceColor', 'interp', ...
         'EdgeColor', 'none', 'FaceLighting', 'flat');
 
-    % Planetary Ring around the Gas Giant (Opaque for FPS)
     [Vr, Fr] = prim_revolve([2.85 -0.05; 4.25 -0.02; 4.25 0.02; 2.85 0.05], 18);
     Mring = mtx_translate(-8.2, 22.0, 10.6) * mtx_rotx(0.45) * mtx_roty(-0.35);
     patch('Parent', ax, 'Vertices', mtx_apply(Mring, Vr), 'Faces', Fr, ...
         'FaceColor', [0.68 0.52 0.86], 'EdgeColor', 'none', 'FaceLighting', 'none');
 
-    % (B) Luminous Ice-Cyan Moon (upper-right)
     [Vm, Fm] = prim_sphere(1.35, 12);
     tM = (Vm(:, 1) + 1.35) / 2.70;
     Cm = [0.16 0.20 0.40] .* tM + [0.68 0.92 1.00] .* (1 - tM);
@@ -84,13 +77,20 @@ function S = build_chamber3(ax, lite)
         'Faces', Fm, 'FaceVertexCData', Cm, 'FaceColor', 'interp', ...
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
-    % (C) Distant Crimson-Amethyst Dwarf Planet (mid-left)
     [Vd, Fd] = prim_sphere(0.75, 10);
     patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(-5.2, 24.5, 7.2), Vd), ...
         'Faces', Fd, 'FaceColor', [0.72 0.26 0.68], 'EdgeColor', 'none', ...
         'FaceLighting', 'flat');
 
-    %% 4. Jagged Purple-Lit Cosmic Cavern Arch (Lighter Grid, No EdgeColor)
+    Comet = empty_mesh();
+    [Vc, Fc] = prim_sphere(0.32, 8);
+    Comet = mesh_add(Comet, Vc, Fc, [0.92 0.98 1.00], mtx_translate(4.6, 23.8, 12.2));
+    [Vt, Ft] = prim_revolve([0 0; 0.30 0.2; 0.14 2.4; 0 4.6], 6);
+    Mt = mtx_translate(4.6, 23.8, 12.2) * mtx_roty(-1.18) * mtx_rotx(0.15);
+    Comet = mesh_add(Comet, Vt, Ft, cyanGlow, Mt);
+    mesh_patch(ax, Comet, 'none', 0.0);
+
+    %% 4. Jagged Purple-Lit Cosmic Cavern Arch & Floor
     nu = 18 - 4 * lite;
     nv = 16 - 4 * lite;
     [U, W] = meshgrid(linspace(-0.22*pi, 1.22*pi, nu), linspace(-10, 21, nv));
@@ -116,7 +116,6 @@ function S = build_chamber3(ax, lite)
     S.wallL = gobjects(0);
     S.wallR = gobjects(0);
 
-    %% 4b. Full Immersive Rocky Cavern Floor (Lighter Grid, No EdgeColor)
     tile = 1.8 + 0.6 * lite;
     [Xf, Yf] = meshgrid(-15:tile:15, -12:tile:24);
     sideDist = max(0, abs(Xf) - 2.1);
@@ -127,17 +126,17 @@ function S = build_chamber3(ax, lite)
     distF = sqrt((Xf - vo(1)).^2 + (Yf - vo(2)).^2 + (Zf - vo(3)).^2);
     glowF = max(0, min(1, 1.25 - distF / 30));
     rHash = mod(sin(Xf * 12.9898 + Yf * 78.233) * 43758.5453, 1);
-    crack = rHash > 0.88 & abs(Xf) > 2.3;
+    crack = rHash > 0.86 & abs(Xf) > 2.3;
 
     Cf = zeros([size(Xf), 3]);
-    Cf(:, :, 1) = min(1, 0.06 + 0.28 * glowF + 0.35 * crack);
-    Cf(:, :, 2) = min(1, 0.03 + 0.11 * glowF + 0.12 * crack);
-    Cf(:, :, 3) = min(1, 0.11 + 0.48 * glowF + 0.50 * crack);
+    Cf(:, :, 1) = min(1, 0.06 + 0.28 * glowF + 0.38 * crack);
+    Cf(:, :, 2) = min(1, 0.03 + 0.11 * glowF + 0.15 * crack);
+    Cf(:, :, 3) = min(1, 0.11 + 0.48 * glowF + 0.55 * crack);
 
     S.floor = surf(ax, Xf, Yf, Zf, Cf, 'FaceColor', 'flat', ...
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
-    %% 5. Spinning 3-Ring Singularity (Lighter Segments, Opaque for FPS)
+    %% 5. Spinning 3-Ring Singularity
     ringCols = {[0.78 0.38 1.00], [0.42 0.92 1.00], [0.96 0.55 0.92]};
     ringRads = [3.6, 5.2, 6.8];
     for k = 1:3
@@ -150,7 +149,7 @@ function S = build_chamber3(ax, lite)
     end
     S.void.light = light('Parent', ax, 'Position', vo, 'Style', 'local', 'Color', [0.65 0.35 1.00]);
 
-    %% 6. Floating Cosmic Stone Walkway (Combined Rails, Flat-Shaded)
+    %% 6. Floating Walkway, Shattered Astral Arches, Asteroids & Void Crystals
     St = empty_mesh();
     St = add_box(St, [0 5.0 -0.10],    [4.25 26.5 0.20], voidStone);
     St = add_box(St, [0 5.0  0.02],    [4.05 26.5 0.06], slate);
@@ -159,9 +158,48 @@ function S = build_chamber3(ax, lite)
     for ys = -6.5:2.2:17.5
         St = add_box(St, [0 ys 0.04], [3.60 0.08 0.04], cyanGlow * 0.85);
     end
+
+    for ay = [3.5, 11.5]
+        for sd = [-1 1]
+            St = add_box(St, [sd*3.35 ay 3.6], [0.65 0.65 7.2], voidStone);
+            St = add_box(St, [sd*3.00 ay 3.6], [0.08 0.08 6.4], cyanGlow);
+        end
+        St = add_box(St, [-1.85 ay 7.35], [3.10 0.72 0.55], slate);
+        St = add_box(St, [ 1.95 ay 7.45], [2.90 0.72 0.55], slate);
+        St = add_box(St, [-1.85 ay 7.05], [2.80 0.10 0.08], amethyst);
+        St = add_box(St, [ 1.95 ay 7.15], [2.60 0.10 0.08], amethyst);
+    end
+
+    asteroids = [
+        -4.8, -2.5, 1.4, 0.55;   5.0, -2.0, 1.8, 0.62;
+        -8.5,  2.0, 5.2, 0.85;   8.4,  2.5, 5.6, 0.80;
+        -5.2,  8.5, 2.2, 0.50;   5.4,  9.0, 2.5, 0.58;
+        -8.8, 15.5, 6.0, 0.90;   8.6, 16.0, 5.8, 0.85;
+    ];
+    for k = 1:size(asteroids, 1)
+        ax0 = asteroids(k,1); ay0 = asteroids(k,2); az0 = asteroids(k,3); ar = asteroids(k,4);
+        [Va, Fa] = prim_sphere(ar, 6);
+        Ma = mtx_translate(ax0, ay0, az0) * mtx_rotz(k * 0.9) * mtx_scale(1.25, 0.9, 0.75);
+        St = mesh_add(St, Va, Fa, slate * 1.15, Ma);
+    end
+
+    vCrystals = [
+        -4.2,  0.2, 0.36, 1.45,  0.42;   4.3,  0.5, 0.36, 1.40, -0.42;
+        -4.6,  6.8, 0.44, 1.75,  0.38;   4.6,  7.2, 0.44, 1.70, -0.38;
+        -4.3, 14.5, 0.40, 1.60,  0.40;   4.4, 14.8, 0.40, 1.55, -0.40;
+    ];
+    for k = 1:size(vCrystals, 1)
+        cx = vCrystals(k,1); cy = vCrystals(k,2);
+        cr = vCrystals(k,3); ch = vCrystals(k,4); tilt = vCrystals(k,5);
+        cCol = amethyst;
+        if mod(k, 2) == 0, cCol = cyanGlow; end
+        Mc = mtx_translate(cx, cy, 0.45) * mtx_roty(tilt);
+        St = add_crystal(St, cr, cr, ch, cCol, Mc);
+    end
+
     S.statics = mesh_patch(ax, St, 'flat', 0.18);
 
-    %% 7. Floating Monolith Ruins (Zero-G Bobbing, Flat-Shaded)
+    %% 7. Floating Monolith Ruins
     ruinPos = [-6.4 -1.0 2.5;  6.4 -0.5 2.8;
                -7.2  5.5 3.6;  7.2  6.0 3.2;
                -6.0 13.5 3.0;  6.0 13.0 3.5];
@@ -189,19 +227,18 @@ function S = build_chamber3(ax, lite)
         'FaceColor', [0.68 0.45 1.00], 'EdgeColor', [0.85 0.96 1.00], ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 9. Dynamic Lights (Streamlined for FPS + Crisp Amani)
+    %% 9. Lights
     light('Parent', ax, 'Position', [0 -6 10], 'Style', 'infinite', 'Color', [0.54 0.58 0.80]);
     S.torchLights  = light('Parent', ax, 'Position', [0 4 4], 'Style', 'local', 'Color', [0.60 0.42 1.00]);
     S.gateLight    = light('Parent', ax, 'Position', [0 13.5 2.6], 'Style', 'local', 'Color', [0 0 0]);
-    S.crystalLight = light('Parent', ax, 'Position', [-2.6 6.5 2.0], 'Style', 'local', 'Color', [0.35 0.85 1.00]);
+    S.crystalLight = S.torchLights;
 
-    %% 10. Glowing Portal Beyond the Gate
+    %% 10. Portal & Astral Gate
     [V, F] = prim_sphere(0.95, 12);
     S.portal = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0, 18.5, 2.4), V), ...
         'Faces', F, 'FaceColor', [0.78 0.55 1.00], 'EdgeColor', 'none', ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 11. The Astral Gate (3-Level Hierarchy: Frame -> Leaf -> Bolt)
     Fr = empty_mesh();
     for sd = [-1 1]
         Fr = add_box(Fr, [sd*2.96 0 2.65],    [0.95 1.05 5.30], voidStone);
@@ -214,7 +251,6 @@ function S = build_chamber3(ax, lite)
     S.gate.frame.h  = mesh_patch(ax, struct('V', mtx_apply(mtx_translate(0,10,0), Fr.V), ...
         'F', Fr.F, 'C', Fr.C), 'flat', 0.22);
 
-    % Glowing Rune Core
     [V, F] = prim_cylinder(0.40, 0.10, 14);
     V = mtx_apply(mtx_translate(0, -0.72, 5.34) * mtx_rotx(pi/2), V);
     S.rune = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0,10,0), V), 'Faces', F, ...
@@ -236,7 +272,7 @@ function S = build_chamber3(ax, lite)
         S.gate.(['bolt' side{1}]).h  = mesh_patch(ax, Bt, 'flat', 0.50);
     end
 
-    %% 12. Hidden Panel Compatibility & Floating Cyan Crystal
+    %% 11. Hidden Panel, Floating Crystal, Explorer & Embers
     S.panelText = gobjects(1, 4);
     for k = 1:4
         S.panelText(k) = text(ax, 2.55, 4.28, 2.70, '', 'Visible', 'off');
@@ -247,11 +283,9 @@ function S = build_chamber3(ax, lite)
     S.crystal.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', cyanGlow, ...
         'EdgeColor', [0.90 1.00 1.00], 'LineWidth', 1.0, 'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 13. Explorer Character (Amani)
     S = build_explorer(ax, S);
 
-    %% 14. Lightweight Cosmic Embers & Hidden Halos (No Alpha-Sorting Lag)
-    ne = 35;
+    ne = 36;
     S.ember.x0 = -6 + 12 * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 30 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);
     S.ember.z0 =  7      * mod(sin((1:ne) * 37.719)  * 43758.5453, 1);
@@ -259,18 +293,15 @@ function S = build_chamber3(ax, lite)
     S.ember.h  = plot3(ax, S.ember.x0, S.ember.y0, S.ember.z0, '.', ...
         'Color', [0.76 0.62 1.00], 'MarkerSize', 6.5);
 
-    % Kept for update_scene.m compatibility, hidden to avoid OpenGL alpha lag
     [V, F] = prim_sphere(0.1, 4);
     S.halo.V0 = V; S.halo.nv = size(V, 1);
-    S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, ...
-        'Visible', 'off');
+    S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, 'Visible', 'off');
 
     if lite
         set(S.ember.h, 'Visible', 'off');
     end
 end
 
-%% Local Helpers
 function M = empty_mesh()
     M = struct('V', [], 'F', [], 'C', []);
 end
@@ -278,4 +309,12 @@ end
 function M = add_box(M, c, sz, col)
     [V, F] = prim_box(sz(1), sz(2), sz(3));
     M = mesh_add(M, V, F, col, mtx_translate(c(1), c(2), c(3)));
+end
+
+function M = add_crystal(M, rx, ry, h, col, T)
+    [V, F] = prim_crystal(rx, ry, h);
+    if size(F, 2) == 3
+        F = [F, F(:, 3)];
+    end
+    M = mesh_add(M, V, F, col, T);
 end

@@ -1,5 +1,8 @@
 function hud_update(H, G)
-% HUD_UPDATE  Efficiently refresh the HUD for Chambers I - IV & Victory Epilogue.
+% HUD_UPDATE  Efficiently refresh the HUD with dynamic per-chamber color theming,
+%             cached state updates for 60 FPS, and readable story scrolls.
+
+    persistent lastCh
 
     P      = G.puzzle;
     solved = G.opening;
@@ -11,7 +14,27 @@ function hud_update(H, G)
     rn  = {'I', 'II', 'III', 'IV'};
     mid = dotchar();
 
-    %% 1. Story Opening Screen (Readable Pace + Stay Until Dismissed)
+    % Per-chamber UI accent color
+    accents = {
+        [0.98 0.83 0.46],  % I:   Imperial Gold
+        [1.00 0.52 0.22],  % II:  Molten Ember
+        [0.72 0.56 1.00],  % III: Astral Violet
+        [0.34 0.92 1.00],  % IV:  Glacial Cyan
+        [0.98 0.84 0.44]   % Win: Radiant Gold
+    };
+    accent = accents{min(ch, 5)};
+
+    if isempty(lastCh) || lastCh ~= ch
+        lastCh = ch;
+        setv(H.topLine1,    'Color',     accent);
+        setv(H.cardOuter,   'EdgeColor', accent);
+        setv(H.cardGem,     'FaceColor', accent);
+        setv(H.cardGem,     'EdgeColor', accent);
+        setv(H.ansBox,      'EdgeColor', accent);
+        setv(H.scrollOuter, 'EdgeColor', accent);
+    end
+
+    %% 1. Story Opening Screen (Readable 38 chars/sec + Stay Until Dismissed)
     vis = onoff(G.intro);
     if ~strcmp(get(H.intro(1), 'Visible'), vis)
         for k = 1:numel(H.intro), set(H.intro(k), 'Visible', vis); end
@@ -25,40 +48,39 @@ function hud_update(H, G)
                 G.score, mid, G.tries, mid, floor(G.time / 60), floor(mod(G.time, 60)))];
             setv(H.introTitle,   'String', 'T H E   H I D D E N   V A U L T   U N L O C K E D');
             setv(H.introTitleSh, 'String', 'T H E   H I D D E N   V A U L T   U N L O C K E D');
-            setv(H.introTitle,   'Color',  [0.98 0.83 0.46]);
+            setv(H.introTitle,   'Color',  accent);
             setv(H.introSub,     'String', ['VICTORY   ' mid '   ALL FOUR SEALS BROKEN']);
             doneHint = 'PRESS  [ENTER]  TO  PLAY  AGAIN   |   [ESC]  TO  EXIT';
         elseif ch == 4 && isfield(H, 'storyText4')
             txt = H.storyText4;
             setv(H.introTitle,   'String', 'C H A M B E R   I V  :  C R Y S T A L   C A V E R N S');
             setv(H.introTitleSh, 'String', 'C H A M B E R   I V  :  C R Y S T A L   C A V E R N S');
-            setv(H.introTitle,   'Color',  [0.35 0.92 1.00]);
+            setv(H.introTitle,   'Color',  accent);
             setv(H.introSub,     'String', ['THE HIDDEN VAULT   ' mid '   LINEAR EQUATIONS']);
             doneHint = 'PRESS  [ENTER]  OR  [W]  TO  ENTER  THE  SANCTUM';
         elseif ch == 3 && isfield(H, 'storyText3')
             txt = H.storyText3;
             setv(H.introTitle,   'String', 'C H A M B E R   I I I  :  T H E   V O I D');
             setv(H.introTitleSh, 'String', 'C H A M B E R   I I I  :  T H E   V O I D');
-            setv(H.introTitle,   'Color',  [0.65 0.88 1.00]);
+            setv(H.introTitle,   'Color',  accent);
             setv(H.introSub,     'String', ['THE ASTRAL GATE   ' mid '   COLLAPSE TO ZERO']);
             doneHint = 'PRESS  [ENTER]  OR  [W]  TO  STEP  INTO  THE  VOID';
         elseif ch == 2 && isfield(H, 'storyText2')
             txt = H.storyText2;
             setv(H.introTitle,   'String', 'C H A M B E R   I I  :  T H E   I N F E R N O');
             setv(H.introTitleSh, 'String', 'C H A M B E R   I I  :  T H E   I N F E R N O');
-            setv(H.introTitle,   'Color',  [1.00 0.62 0.24]);
+            setv(H.introTitle,   'Color',  accent);
             setv(H.introSub,     'String', ['THE CRUCIBLE OF DETERMINANTS   ' mid '   2x2 MATRICES']);
             doneHint = 'PRESS  [ENTER]  OR  [W]  TO  ENTER  THE  INFERNO';
         else
             txt = H.storyText;
             setv(H.introTitle,   'String', 'T H E   T E M P L E   O F   N U M B E R S');
             setv(H.introTitleSh, 'String', 'T H E   T E M P L E   O F   N U M B E R S');
-            setv(H.introTitle,   'Color',  [0.98 0.83 0.46]);
+            setv(H.introTitle,   'Color',  accent);
             setv(H.introSub,     'String', ['CHAPTER I   ' mid '   THE GATE OF DIRECTION']);
             doneHint = 'PRESS  [ENTER]  OR  [W]  TO  BEGIN  YOUR  JOURNEY';
         end
 
-        % Calm, readable typewriter speed (38 chars/sec)
         n = min(numel(txt), max(1, floor(G.intro_t * 38)));
         setv(H.introBody, 'String', txt(1:n));
         if isfield(H, 'introBodySh')
@@ -83,10 +105,17 @@ function hud_update(H, G)
         quest = 'Quest: Approach the arcane sign';
     end
 
-    setv(H.sub,   'String', ['Chamber ' rn{min(ch, 4)} '  ' mid '  ' P.place]);
-    setv(H.quest, 'String', quest);
-    setv(H.score, 'String', sprintf('GLORY  %d', G.score));
-    setv(H.stats, 'String', sprintf('Attempts %d    %s    Time %d:%02d', ...
+    subStr = ['Chamber ' rn{min(ch, 4)} '  ' mid '  ' P.place];
+    setv(H.sub,     'String', subStr);
+    setv(H.subSh,   'String', subStr);
+    setv(H.quest,   'String', quest);
+    setv(H.questSh, 'String', quest);
+    setv(H.quest,   'Color',  accent);
+
+    scStr = sprintf('GLORY  %d', G.score);
+    setv(H.score,   'String', scStr);
+    setv(H.scoreSh, 'String', scStr);
+    setv(H.stats,   'String', sprintf('Attempts %d    %s    Time %d:%02d', ...
         G.tries, mid, floor(G.time / 60), floor(mod(G.time, 60))));
 
     names = {['Camera 1  ' mid '  Follow (Perspective)'], ...
@@ -101,7 +130,7 @@ function hud_update(H, G)
             pulse = 0.85 + 0.15 * sin(G.frame * 0.12);
             setv(H.pip(k), 'FaceColor', min(1, gold * pulse));
         else
-            setv(H.pip(k), 'FaceColor', [0.48 0.42 0.34]);
+            setv(H.pip(k), 'FaceColor', [0.44 0.39 0.32]);
         end
     end
 
@@ -117,6 +146,7 @@ function hud_update(H, G)
 
         setv(H.cHead,    'String', upper(P.place));
         setv(H.cChamber, 'String', ['Chamber ' rn{min(ch, 4)} '  ' mid '  ' topic]);
+        setv(H.cChamber, 'Color',  accent);
         setv(H.cWhisper, 'String', P.whisper);
         setv(H.cA,       'String', P.line1);
         setv(H.cB,       'String', P.line2);

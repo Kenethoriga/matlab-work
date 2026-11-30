@@ -48,7 +48,6 @@ while ishandle(fig)
     G = getappdata(fig, 'G');
     if isempty(G), break; end
 
-    % Apply any pending intro scroll command immediately
     if introCmd == 1
         G.intro_t = 99;
         introCmd  = 0;
@@ -62,7 +61,6 @@ while ishandle(fig)
     end
     G.keys = keys;
 
-    % Handle restart from Victory Epilogue
     if isfield(G, 'restart') && G.restart
         cla(ax);
         S = build_scene(ax, lite);
@@ -174,13 +172,12 @@ while ishandle(fig)
         G.shot = ''; setappdata(fig, 'G', G);
     end
 
-    % Yield briefly so MATLAB processes keyboard callbacks immediately
     drawnow;
     spare = 1 / 60 - (toc(t0) - t);
     if spare > 0.002, pause(spare); end
 end
 
-% ---- Nested Callbacks (Direct, Zero-Latency Access to keys & introCmd) ----
+% ---- Nested Callbacks ----
 function on_key(~, ev)
     key = ev.Key;
     ch  = ev.Character;
@@ -299,7 +296,6 @@ if G.intro, G.intro_t = G.intro_t + dt; end
 if ~G.opening && ~G.intro && G.chamber <= 4, G.time = G.time + dt; end
 G.cheer = G.opening && G.open_t < 1;
 
-% Immediate character movement when gameplay is active
 if ~G.intro && G.chamber <= 4
     d = [G.keys(4) - G.keys(3), G.keys(1) - G.keys(2)];
     G.moving = any(d ~= 0);
@@ -316,7 +312,6 @@ else
     G.moving = false;
 end
 
-% Snappy follow camera
 tx = 0.6 * G.px;
 ty = G.py - 6.5;
 if G.at_sign && ~G.opening
@@ -332,7 +327,6 @@ if G.shake_t > 0
     G.camx = G.camx + 0.16 * sin(G.frame * 1.9) * G.shake_t;
 end
 
-% Corridor / bridge boundaries
 if G.chamber == 2 || G.chamber == 4
     G.px = max(-1.65, min(1.65, G.px));
 elseif G.chamber == 3
@@ -341,7 +335,6 @@ else
     G.px = max(-3.8, min(3.8, G.px));
 end
 
-% Stop at the sign until the puzzle is solved
 STOP_Y = 3.0;
 if ~G.opening
     if G.py >= STOP_Y
@@ -393,7 +386,6 @@ end
 
 % ------------------------------------------------------------------------
 function draw_frame(ax, S, H, G, t)
-% Skip heavy 3D transforms while the opaque story scroll covers the screen
 if ~G.intro
     update_scene(S, G, t);
     view_set(ax, S, G.view, G);

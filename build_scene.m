@@ -1,5 +1,7 @@
 function S = build_scene(ax, lite)
-% BUILD_SCENE  Chamber I: Grand Ancient Temple Corridor (FPS-Optimized).
+% BUILD_SCENE  Chamber I: Grand Ancient Temple Corridor (Upgraded & FPS-Optimized).
+%              Carved hieroglyphic wall tablets, crimson-gold temple banners,
+%              astrolabe portal sanctuary, and fast low-poly flat/interp meshes.
 
     if nargin < 2, lite = false; end
     S.lite = lite;
@@ -14,13 +16,15 @@ function S = build_scene(ax, lite)
           -4.0 14 3.35;  4.0 14 3.35];
     S.TP = TP;
 
-    rock   = [0.54 0.41 0.30];
-    stone  = [0.48 0.43 0.36];
-    stoneD = [0.32 0.28 0.24];
-    gold   = [0.90 0.72 0.30];
-    bronze = [0.54 0.39 0.18];
+    rock    = [0.54 0.41 0.30];
+    stone   = [0.48 0.43 0.36];
+    stoneD  = [0.32 0.28 0.24];
+    gold    = [0.92 0.74 0.30];
+    bronze  = [0.54 0.39 0.18];
+    crimson = [0.58 0.09 0.12];
+    runeCyan= [0.34 0.88 1.00];
 
-    %% 1. Sculpted Rock Walls & Vaulted Ceiling (Streamlined Grid)
+    %% 1. Sculpted Rock Walls & Vaulted Ceiling
     nw = 44 - 14 * lite;
     nz = 14 - 4  * lite;
     [Y, Z] = meshgrid(linspace(-10, 23, nw), linspace(0, 6.6, nz));
@@ -39,7 +43,7 @@ function S = build_scene(ax, lite)
     S.ceil = surf(ax, X, Y, Z, reshape(C, [size(X) 3]), ...
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none');
 
-    %% 2. Stone Floor, Royal Crimson Carpet & Gold Medallions (No Wireframe Edges)
+    %% 2. Stone Floor, Royal Crimson Carpet & Gold Medallions
     tile = 0.75 + 0.5 * lite;
     [X, Y] = meshgrid(-5:tile:5, -10:tile:23);
     Z = zeros(size(X));
@@ -93,12 +97,26 @@ function S = build_scene(ax, lite)
         'FaceColor', [1.0 0.86 0.38], 'EdgeColor', [1.0 0.96 0.75], 'LineWidth', 1.2, ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 4. Ornate Columns, Wall Moldings, Carpet Curbs & Torch Sconces
+    %% 4. Ornate Columns, Carved Wall Rune Tablets, Banners & Torch Sconces
     St = empty_mesh();
     for sd = [-1 1]
         St = add_box(St, [sd*1.48 5.0 0.05], [0.22 28.0 0.10], stoneD);
         St = add_box(St, [sd*4.52 5.0 1.45], [0.16 28.0 0.12], bronze);
         St = add_box(St, [sd*4.52 5.0 4.85], [0.16 28.0 0.12], gold * 0.85);
+    end
+
+    % Carved Stone Rune Tablets & Hanging Crimson Banners along the Walls
+    for yw = [-0.5, 4.8, 12.2]
+        for sd = [-1 1]
+            wx = sd * 4.46;
+            St = add_box(St, [wx yw 3.15],            [0.14 1.35 2.15], stoneD);
+            St = add_box(St, [wx - sd*0.05 yw 3.15], [0.06 1.15 1.92], gold * 0.82);
+            St = add_box(St, [wx - sd*0.07 yw 3.15], [0.04 0.95 1.72], stone * 0.78);
+            % Glowing cyan mathematical rune bars inside each stone tablet
+            St = add_box(St, [wx - sd*0.09 yw 3.55], [0.03 0.55 0.08], runeCyan);
+            St = add_box(St, [wx - sd*0.09 yw 3.15], [0.03 0.08 0.65], gold);
+            St = add_box(St, [wx - sd*0.09 yw 2.75], [0.03 0.55 0.08], runeCyan);
+        end
     end
 
     for yb = [-3 3 17]
@@ -116,9 +134,16 @@ function S = build_scene(ax, lite)
             end
             St = add_box(St, [px yb 5.26], [1.02 1.02 0.22], stone * 0.90);
             St = add_box(St, [px yb 5.48], [1.24 1.24 0.24], stoneD * 1.12);
+
+            % Crimson & Gold Temple Banner hanging beside the column
+            bx = sd * 3.65;
+            St = add_box(St, [bx yb 5.52], [0.74 0.10 0.10], gold);
+            St = add_box(St, [bx yb 4.68], [0.58 0.05 1.55], crimson);
+            St = add_box(St, [bx yb 3.92], [0.62 0.06 0.10], gold);
         end
     end
 
+    % Pedestal ring under the floating cyan crystal (at x=-2.6, y=6.5)
     [V, F] = prim_cylinder(0.55, 0.14, 12);
     St = mesh_add(St, V, F, stoneD, mtx_translate(-2.6, 6.5, 0.07));
     [V, F] = prim_cylinder(0.42, 0.22, 12);
@@ -241,7 +266,7 @@ function S = build_scene(ax, lite)
         S.panelText(k) = text(ax, 2.55, 4.28, 2.70, '', 'Visible', 'off');
     end
 
-    %% 9. Floating Cyan Rune Crystal (Opaque for Zero Alpha-Sorting Lag)
+    %% 9. Floating Cyan Rune Crystal
     [V, F] = prim_crystal(0.44, 0.44, 0.82);
     S.crystal.V0 = V;
     S.crystal.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', [0.35 0.90 1.0], ...
@@ -250,7 +275,7 @@ function S = build_scene(ax, lite)
     %% 10. Explorer Character (Amani)
     S = build_explorer(ax, S);
 
-    %% 11. Lightweight Embers & Hidden Halos (No Alpha-Sorting Lag)
+    %% 11. Lightweight Embers & Hidden Halos
     ne = 40;
     S.ember.x0 = -4 + 8  * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 30 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);

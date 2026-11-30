@@ -1,8 +1,8 @@
 function S = build_chamber2(ax, lite)
-% BUILD_CHAMBER2  Chamber II: The Inferno (Full Immersive Gothic Horizon & Erupting Volcano).
-%                 Open blood-red sky backdrop, sculpted volcanic terrain with winding
-%                 lava rivers, red-hot erupting volcano peak, glowing cliff cascades,
-%                 gnarled dead trees, gothic obelisks, and low-poly FPS optimization.
+% BUILD_CHAMBER2  Chamber II: The Inferno (All-Volcano Caldera Range).
+%                 Every mountain is an open-crater volcano with a red-hot rim,
+%                 glowing molten core, and lava streams, framed cleanly below
+%                 the HUD bar and batched for 60 FPS.
 
     if nargin < 2, lite = false; end
     S.lite = lite;
@@ -13,28 +13,27 @@ function S = build_chamber2(ax, lite)
         'SortMethod', 'depth', 'Clipping', 'off');
     hold(ax, 'on');
 
-    % 6 standing iron brazier positions lining the bridge
     TP = [-2.25  1.0 2.50;  2.25  1.0 2.50;
           -2.25  6.0 2.50;  2.25  6.0 2.50;
           -2.25 14.0 2.50;  2.25 14.0 2.50];
     S.TP = TP;
 
-    % Dante's Inferno Gothic Palette
     pitchBlk  = [0.05 0.012 0.012];
-    darkRock  = [0.14 0.025 0.022];
+    darkRock  = [0.13 0.025 0.022];
     obsidian  = [0.11 0.060 0.060];
     charcoal  = [0.16 0.045 0.040];
     iron      = [0.17 0.120 0.120];
     bronze    = [0.56 0.320 0.140];
     gold      = [0.96 0.740 0.240];
-    bloodRed  = [0.90 0.120 0.025];
-    lavaHot   = [1.00 0.540 0.070];
+    bloodRed  = [0.95 0.120 0.020];
+    lavaHot   = [1.00 0.560 0.060];
+    lavaCore  = [1.00 0.880 0.240];
 
-    %% 1. Wrapped Blood-Red Apocalyptic Sky Backdrop
+    %% 1. Blood-Red Apocalyptic Sky Backdrop
     [sx, sz] = meshgrid(linspace(-28, 28, 16), linspace(-2, 19, 10));
     sy = 27.5 - 0.014 * (sx.^2);
     tZ = max(0, min(1, (sz + 2) / 21));
-    glowH = exp(-((tZ - 0.24) / 0.34).^2);
+    glowH = exp(-((tZ - 0.25) / 0.34).^2);
     sideGlow = 0.78 + 0.22 * cos(sx * 0.14);
 
     Csky = zeros([size(sx), 3]);
@@ -48,7 +47,7 @@ function S = build_chamber2(ax, lite)
     S.wallL = gobjects(0);
     S.wallR = gobjects(0);
 
-    %% 2. Full Immersive Sculpted Volcanic Ground & Winding Lava Rivers
+    %% 2. Sculpted Volcanic Ground & Winding Lava Rivers
     step = 1.8 + 0.6 * lite;
     [Xf, Yf] = meshgrid(-22:step:22, -12:step:26);
     sideDist = max(0, abs(Xf) - 2.0);
@@ -56,7 +55,6 @@ function S = build_chamber2(ax, lite)
     Zf       = -0.32 + 0.20 * (sideDist.^1.18) + hills .* min(1, sideDist / 2.2);
     Zf(abs(Xf) < 2.05) = -0.30;
 
-    % Winding main lava rivers + glowing cross-fissures on both sides
     riverL = exp(-((Xf - (-5.8 + 2.6 * sin(Yf * 0.24))) / 2.3).^2);
     riverR = exp(-((Xf - ( 6.0 + 2.4 * cos(Yf * 0.21))) / 2.3).^2);
     fiss   = max(0, sin(Xf * 0.75 + 1.8 * sin(Yf * 0.38))).^6 .* (abs(Xf) > 2.2);
@@ -65,86 +63,64 @@ function S = build_chamber2(ax, lite)
 
     Cf = zeros([size(Xf), 3]);
     Cf(:, :, 1) = min(1, (0.14 + 0.16 * rim) .* (1 - lava) + 0.98 * lava);
-    Cf(:, :, 2) = min(1, (0.02 + 0.03 * rim) .* (1 - lava) + 0.42 * (lava.^1.6));
+    Cf(:, :, 2) = min(1, (0.02 + 0.03 * rim) .* (1 - lava) + 0.44 * (lava.^1.6));
     Cf(:, :, 3) = min(1,  0.015 .* (1 - lava) + 0.05 * (lava.^2.0));
 
     S.floor = surf(ax, Xf, Yf, Zf, Cf, 'FaceColor', 'interp', ...
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
-    %% 3. Full Side Terrain, Red-Hot Erupting Volcano, Fire Banks & Trees
+    %% 3. Range of 9 Red-Tipped Open-Crater Volcanoes
     Bg = empty_mesh();
 
-    % (A) Backlit Glowing Fire Banks along the Mid-Horizon
-    fireMounds = [-12.0 21.8 1.4 3.6;  -6.5 21.5 1.2 3.4;  -2.2 21.6 1.0 3.0;
-                    2.4 21.6 1.0 3.0;   6.8 21.5 1.2 3.5;  12.2 21.8 1.4 3.6];
+    fireMounds = [-12.0 22.2 1.2 3.4;  -6.5 22.0 1.0 3.2;
+                    6.8 22.0 1.0 3.2;  12.2 22.2 1.2 3.4];
     for k = 1:size(fireMounds, 1)
         fm = fireMounds(k, :);
         [Vf, Ff] = prim_sphere(fm(4), 8);
-        Mf = mtx_translate(fm(1), fm(2), fm(3)) * mtx_scale(1.4, 0.5, 0.75);
+        Mf = mtx_translate(fm(1), fm(2), fm(3)) * mtx_scale(1.4, 0.5, 0.70);
         Bg = mesh_add(Bg, Vf, Ff, bloodRed, Mf);
     end
 
-    % (B) Jagged Black Horizon Mountain Ridge
-    ridge = [-17.5 24.2 5.4 8.2;  -11.5 23.8 4.8 7.2;  -6.0 24.0 4.4 6.5;
-               6.2 24.0 4.4 6.6;   11.6 23.8 4.8 7.4;  17.5 24.2 5.4 8.4];
-    for k = 1:size(ridge, 1)
-        [V, F] = prim_revolve([0 0; ridge(k,3) 0; ridge(k,3)*0.45 ridge(k,4)*0.55; 0 ridge(k,4)], 4);
-        Bg = mesh_add(Bg, V, F, pitchBlk, mtx_translate(ridge(k,1), ridge(k,2), -0.4));
-    end
-
-    % (C) Red-Hot Erupting Volcano Peak Rising Dead-Center
-    [Vb, Fb] = prim_revolve([0 0; 6.2 0; 3.8 5.8; 1.8 10.6; 0 10.2], 8);
-    Bg = mesh_add(Bg, Vb, Fb, pitchBlk, mtx_translate(0, 24.2, -0.4));
-    % Glowing crimson-orange molten crater rim & lava streaks (0 FPS cost)
-    [Vr, Fr] = prim_revolve([0 10.1; 1.85 10.5; 1.35 11.2; 0 10.6], 8);
-    Bg = mesh_add(Bg, Vr, Fr, bloodRed, mtx_translate(0, 24.2, -0.4));
-    for ang = [-0.35, 0.0, 0.35]
-        [Vl, Fl] = prim_box(0.32, 0.25, 6.8);
-        Ml = mtx_translate(0, 24.2, -0.4) * mtx_rotz(ang) * mtx_translate(0, -2.5, 6.8) * mtx_rotx(-0.46);
-        Bg = mesh_add(Bg, Vl, Fl, lavaHot, Ml);
-    end
-
-    % Lightweight Opaque Eruption (Hooks into update_scene.m with zero alpha/light lag)
-    S.erupt.origin = [0, 24.2, 10.6];
-    [Vj, Fj] = prim_revolve([0 0; 0.85 0; 0.60 1.6; 0.95 3.2; 0.35 4.8; 0 5.6], 6);
-    S.erupt.jetV0 = Vj;
-    S.erupt.jetH  = patch('Parent', ax, 'Vertices', Vj, 'Faces', Fj, ...
-        'FaceColor', lavaHot, 'EdgeColor', bloodRed, 'LineWidth', 0.8, ...
-        'FaceLighting', 'none', 'Clipping', 'off');
-
-    nb = 25;
-    ang = 2 * pi * mod(sin((1:nb) * 12.9898) * 43758.5453, 1);
-    spd = 2.0 + 4.2 * mod(sin((1:nb) * 78.233)  * 43758.5453, 1);
-    S.erupt.vx    = spd .* cos(ang);
-    S.erupt.vy    = spd .* sin(ang);
-    S.erupt.vz    = 7.5 + 5.5 * mod(sin((1:nb) * 37.719) * 43758.5453, 1);
-    S.erupt.ph    = 3.0 * mod(sin((1:nb) * 4.1414) * 43758.5453, 1);
-    S.erupt.bombs = plot3(ax, zeros(1, nb), 24.2 * ones(1, nb), 10.6 * ones(1, nb), ...
-        '.', 'MarkerSize', 9, 'Color', lavaHot);
-    S.erupt.light   = gobjects(0);
-    S.erupt.smokeV0 = [];
-    S.erupt.smoke   = gobjects(0);
-
-    % (D) Flanking Volcanic Crags & Glowing Cliffside Lava Cascades (Left & Right)
-    crags = [
-        -10.2, -3.5, 3.6, 7.8;   10.2, -3.0, 3.6, 8.0;
-        -11.5,  4.5, 4.2, 9.5;   11.5,  5.0, 4.2, 9.2;
-        -10.8, 12.5, 4.0, 9.0;   10.8, 13.0, 4.0, 9.4;
-         -9.5, 19.0, 3.8, 8.5;    9.5, 19.2, 3.8, 8.6;
+    volcanoes = [
+         0.0, 22.8, 7.6, 8.0;
+        -6.8, 21.2, 4.5, 7.2;   6.8, 21.2, 4.5, 7.4;
+       -12.2, 19.5, 4.8, 8.4;  12.2, 19.5, 4.8, 8.2;
+        -9.2, 11.5, 3.8, 6.2;   9.2, 12.0, 3.8, 6.4;
+        -8.6,  3.0, 3.2, 5.2;   8.6,  3.5, 3.2, 5.4;
     ];
-    for k = 1:size(crags, 1)
-        cx = crags(k,1); cy = crags(k,2); cr = crags(k,3); ch = crags(k,4);
-        [Vc, Fc] = prim_revolve([0 0; cr 0; cr*0.52 ch*0.55; 0 ch], 5);
-        Bg = mesh_add(Bg, Vc, Fc, darkRock, mtx_translate(cx, cy, 0.2) * mtx_rotz(k * 0.8));
 
-        % Glowing molten lava stream cascading down the inner face of each crag
-        inX = cx - sign(cx) * (cr * 0.46);
-        [Vl, Fl] = prim_box(0.24, 0.24, ch * 0.72);
-        Ml = mtx_translate(inX, cy - 0.3, ch * 0.38) * mtx_roty(sign(cx) * 0.28);
-        Bg = mesh_add(Bg, Vl, Fl, lavaHot, Ml);
+    for k = 1:size(volcanoes, 1)
+        vx = volcanoes(k, 1); vy = volcanoes(k, 2);
+        rad = volcanoes(k, 3); hgt = volcanoes(k, 4);
+        cRad = rad * 0.30;
+        bodyCol = pitchBlk;
+        if k > 1, bodyCol = darkRock; end
+
+        [Vb, Fb] = prim_revolve([0 0; rad 0; rad*0.46 hgt*0.74; 0 hgt*0.70], 10);
+        Bg = mesh_add(Bg, Vb, Fb, bodyCol, mtx_translate(vx, vy, -0.3));
+
+        [Vr, Fr] = prim_revolve([0 hgt*0.72; rad*0.47 hgt*0.74; cRad hgt; cRad*0.58 hgt*0.95; 0 hgt*0.92], 10);
+        Bg = mesh_add(Bg, Vr, Fr, bloodRed, mtx_translate(vx, vy, -0.3));
+
+        [Vp, Fp] = prim_cylinder(cRad * 0.72, 0.14, 8);
+        Bg = mesh_add(Bg, Vp, Fp, lavaCore, mtx_translate(vx, vy, hgt - 0.32));
+
+        if k == 1
+            angs = [-0.52, -0.18, 0.18, 0.52];
+        else
+            angs = [-0.28, 0.28];
+        end
+        slopeLen = hypot(rad - cRad, hgt);
+        tilt     = atan2(rad - cRad, hgt);
+        midR     = 0.5 * (rad + cRad);
+        for ang = angs
+            [Vl, Fl] = prim_box(0.24 + 0.12*(k==1), 0.22, slopeLen * 0.88);
+            Ml = mtx_translate(vx, vy, -0.3) * mtx_rotz(ang) * ...
+                 mtx_translate(0, -midR * 0.94, hgt * 0.48) * mtx_rotx(-tilt);
+            Bg = mesh_add(Bg, Vl, Fl, lavaHot, Ml);
+        end
     end
 
-    % (E) Ruined Gothic Stone Obelisks Flanking the Bridge
     obelisks = [-4.4 -1.5 2.6;   4.4 -1.0 2.8;
                 -4.8  7.5 3.2;   4.8  8.0 3.0;
                 -4.5 16.0 2.8;   4.5 16.2 2.9];
@@ -154,20 +130,18 @@ function S = build_chamber2(ax, lite)
         Bg = add_box(Bg, [ox oy - 0.44 oh*0.5], [0.12 0.06 oh*0.72], bloodRed);
     end
 
-    % (F) Two Gnarled Silhouetted Dead Trees (Left Foreground & Right Midground)
-    trees = [-6.2, 2.2, 1.0,  0.10;
-              7.2, 11.0, 0.9, -0.09];
+    trees = [-5.8, 1.5, 0.90,  0.10;
+              6.2, 8.8, 0.85, -0.09];
     for tIdx = 1:size(trees, 1)
         tx = trees(tIdx, 1); ty = trees(tIdx, 2);
         sc = trees(tIdx, 3); lean = trees(tIdx, 4);
-        [V, F] = prim_cylinder(0.26 * sc, 5.8 * sc, 6);
-        Bg = mesh_add(Bg, V, F, pitchBlk, mtx_translate(tx, ty, 2.8 * sc) * mtx_roty(lean));
+        [V, F] = prim_cylinder(0.24 * sc, 5.2 * sc, 6);
+        Bg = mesh_add(Bg, V, F, pitchBlk, mtx_translate(tx, ty, 2.5 * sc) * mtx_roty(lean));
         branches = [
-            -0.90, 0.0, 5.2,  0.13, 3.4, -0.58;
-             0.82, 0.0, 5.5,  0.13, 3.2,  0.54;
-            -1.65, 0.0, 7.1,  0.08, 2.4, -0.35;
-             1.50, 0.0, 7.3,  0.08, 2.3,  0.38;
-            -0.12, 0.0, 6.8,  0.09, 2.8, -0.12;
+            -0.85, 0.0, 4.7,  0.12, 3.0, -0.58;
+             0.78, 0.0, 5.0,  0.12, 2.9,  0.54;
+            -1.50, 0.0, 6.4,  0.07, 2.1, -0.35;
+             1.35, 0.0, 6.6,  0.07, 2.0,  0.38;
         ];
         for b = 1:size(branches, 1)
             br = branches(b, :) * sc;
@@ -179,7 +153,34 @@ function S = build_chamber2(ax, lite)
 
     S.citadel = mesh_patch(ax, Bg, 'none', 0.0);
 
-    %% 4. Charred Obsidian Bridge & Iron Pedestal Braziers (Flat-Shaded)
+    %% 3b. Active Volcano Eruption Jet & Lava Bombs
+    vy = volcanoes(1, 2);
+    S.erupt.origin = [0, vy, 7.8];
+    [Vj, Fj] = prim_revolve([0 0; 1.15 0; 0.80 1.2; 1.35 2.4; 0.55 3.4; 0 4.0], 8);
+    S.erupt.jetV0 = Vj;
+    S.erupt.jetH  = patch('Parent', ax, 'Vertices', Vj, 'Faces', Fj, ...
+        'FaceColor', lavaHot, 'EdgeColor', lavaCore, 'LineWidth', 0.9, ...
+        'FaceLighting', 'none', 'Clipping', 'off');
+
+    nb = 30;
+    ang = 2 * pi * mod(sin((1:nb) * 12.9898) * 43758.5453, 1);
+    spd = 2.4 + 4.8 * mod(sin((1:nb) * 78.233)  * 43758.5453, 1);
+    S.erupt.vx    = spd .* cos(ang);
+    S.erupt.vy    = spd .* sin(ang);
+    S.erupt.vz    = 6.5 + 4.8 * mod(sin((1:nb) * 37.719) * 43758.5453, 1);
+    S.erupt.ph    = 3.0 * mod(sin((1:nb) * 4.1414) * 43758.5453, 1);
+    S.erupt.bombs = plot3(ax, zeros(1, nb), vy * ones(1, nb), 8.0 * ones(1, nb), ...
+        '.', 'MarkerSize', 10, 'Color', lavaCore);
+
+    S.erupt.light   = light('Parent', ax, 'Position', [0 vy 10], 'Style', 'local', 'Visible', 'off');
+    [Vs, Fs]        = prim_sphere(0.1, 4);
+    S.erupt.smokeV0 = Vs;
+    S.erupt.smoke   = gobjects(1, 6);
+    for k = 1:6
+        S.erupt.smoke(k) = patch('Parent', ax, 'Vertices', Vs, 'Faces', Fs, 'Visible', 'off');
+    end
+
+    %% 4. Charred Obsidian Bridge & Iron Pedestal Braziers
     St = empty_mesh();
     St = add_box(St, [0 5.0 -0.06],    [3.70 26.5 0.16], obsidian);
     St = add_box(St, [0 5.0  0.03],    [3.46 26.5 0.05], charcoal);
@@ -197,7 +198,7 @@ function S = build_chamber2(ax, lite)
     end
     S.statics = mesh_patch(ax, St, 'flat', 0.14);
 
-    %% 5. Brazier Flames (Low-Poly Combined Patch)
+    %% 5. Brazier Flames
     [Vflame, Fflame] = prim_revolve([0 -0.06; 0.19 0.06; 0.12 0.28; 0 0.54], 6);
     t = (Vflame(:, 3) - min(Vflame(:, 3))) / max(1e-6, max(Vflame(:, 3)) - min(Vflame(:, 3)));
     Cflame = bloodRed .* (1 - t) + lavaHot .* t;
@@ -213,7 +214,7 @@ function S = build_chamber2(ax, lite)
     S.flame.h = patch('Parent', ax, 'Vertices', Vall, 'Faces', Fall, 'FaceVertexCData', Call, ...
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 6. Minimal Lights (3 Total -> Fast + Crisp Amani)
+    %% 6. Minimal Lights
     light('Parent', ax, 'Position', [0 -6 10], 'Style', 'infinite', 'Color', [0.54 0.54 0.64]);
     S.torchLights  = light('Parent', ax, 'Position', [0 4 4], 'Style', 'local', 'Color', [1.0 0.34 0.12]);
     S.gateLight    = light('Parent', ax, 'Position', [0 13.5 2.6], 'Style', 'local', 'Color', [0 0 0]);
@@ -225,7 +226,7 @@ function S = build_chamber2(ax, lite)
         'Faces', F, 'FaceColor', lavaHot, 'EdgeColor', 'none', ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 8. Gothic Inferno Gate (3-Level Hierarchy: Frame -> Leaf -> Bolt)
+    %% 8. Gothic Inferno Gate
     Fr = empty_mesh();
     for sd = [-1 1]
         Fr = add_box(Fr, [sd*2.96 0 2.65],    [0.98 1.08 5.30], obsidian);
@@ -277,7 +278,7 @@ function S = build_chamber2(ax, lite)
     %% 10. Explorer Character (Amani)
     S = build_explorer(ax, S);
 
-    %% 11. Lightweight Embers & Hidden Halos (Zero Alpha-Sorting Lag)
+    %% 11. Lightweight Embers & Hidden Halos
     ne = 30;
     S.ember.x0 = -7 + 14 * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 28 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);
@@ -287,11 +288,9 @@ function S = build_chamber2(ax, lite)
 
     [V, F] = prim_sphere(0.1, 4);
     S.halo.V0 = V; S.halo.nv = size(V, 1);
-    S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, ...
-        'Visible', 'off');
+    S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, 'Visible', 'off');
 end
 
-%% Local Helpers
 function M = empty_mesh()
     M = struct('V', [], 'F', [], 'C', []);
 end
