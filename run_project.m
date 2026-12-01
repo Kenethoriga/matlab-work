@@ -17,7 +17,6 @@ W = 960; Hgt = 540;
 scr = get(0, 'ScreenSize');
 set(fig, 'Position', [max(1, (scr(3) - W) / 2), max(1, (scr(4) - Hgt) / 2), W, Hgt]);
 set(fig, 'Units', 'normalized');
-try, set(fig, 'GraphicsSmoothing', 'off'); catch, end
 
 ax = axes('Parent', fig, 'Position', [0 0 1 1]);
 lite = strcmp(mode, 'lite');
@@ -29,6 +28,7 @@ keys     = [0 0 0 0];   % [W/Up, S/Down, A/Left, D/Right]
 introCmd = 0;           % 0 = none, 1 = reveal full scroll, 2 = start chapter
 
 G = init_state(H);
+warm_up_scene(ax, S, G);   % Compile WebGL shaders during load (zero lag on Enter)
 setappdata(fig, 'G', G);
 
 if strcmp(mode, 'shots')
@@ -42,7 +42,7 @@ set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release);
 t0 = tic; tprev = 0;
 while ishandle(fig)
     t = toc(t0);
-    dt = min(0.15, max(0.001, t - tprev));
+    dt = min(0.10, max(0.001, t - tprev));
     tprev = t;
 
     G = getappdata(fig, 'G');
@@ -66,6 +66,7 @@ while ishandle(fig)
         S = build_scene(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = init_state(H);
+        warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
         tprev = toc(t0);
         continue;
@@ -87,8 +88,9 @@ while ishandle(fig)
         G.msg = 'Walk the obsidian path to the Inferno Gate.';
         G.msg_col = [1 0.55 0.25]; G.msg_t = 99;
 
+        warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
-        draw_frame(ax, S, H, G, t);
+        hud_update(H, G);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -108,8 +110,9 @@ while ishandle(fig)
         G.msg = 'Cross the floating stones toward the Astral Gate.';
         G.msg_col = [0.62 0.90 1.00]; G.msg_t = 99;
 
+        warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
-        draw_frame(ax, S, H, G, t);
+        hud_update(H, G);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -129,8 +132,9 @@ while ishandle(fig)
         G.msg = 'Follow the mossy bridge to the Crystal Sanctum.';
         G.msg_col = [0.35 0.92 1.00]; G.msg_t = 99;
 
+        warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
-        draw_frame(ax, S, H, G, t);
+        hud_update(H, G);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -157,7 +161,7 @@ while ishandle(fig)
         end
 
         setappdata(fig, 'G', G);
-        draw_frame(ax, S, H, G, t);
+        hud_update(H, G);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -172,9 +176,8 @@ while ishandle(fig)
         G.shot = ''; setappdata(fig, 'G', G);
     end
 
+    % Single flush: updates display and drains all pending keyboard events
     drawnow;
-    spare = 1 / 60 - (toc(t0) - t);
-    if spare > 0.002, pause(spare); end
 end
 
 % ---- Nested Callbacks ----
@@ -206,17 +209,13 @@ function on_key(~, ev)
         case 'escape'
             close(fig); return;
         case {'uparrow', 'w'}
-            if keys(1) == 0, keys(1) = 1; end
-            return;
+            keys(1) = 1; return;
         case {'downarrow', 's'}
-            if keys(2) == 0, keys(2) = 1; end
-            return;
+            keys(2) = 1; return;
         case {'leftarrow', 'a'}
-            if keys(3) == 0, keys(3) = 1; end
-            return;
+            keys(3) = 1; return;
         case {'rightarrow', 'd'}
-            if keys(4) == 0, keys(4) = 1; end
-            return;
+            keys(4) = 1; return;
         case {'return', 'enter'}
             Gcur = submit_answer(Gcur);
         case 'backspace'
@@ -252,6 +251,12 @@ end
 end
 
 % ------------------------------------------------------------------------
+function warm_up_scene(ax, S, G)
+    update_scene(S, G, 0);
+    view_set(ax, S, G.view, G);
+    drawnow;
+end
+
 function G = init_state(H)
     G.chamber = 1;
     G.open_t = 0; G.opening = false; G.view = 1;
@@ -446,9 +451,9 @@ function [boxH, txtH] = fade_out(fig, H, label, col)
         if ~ishandle(fig), return; end
         set(boxH, 'FaceAlpha', a);
         if a > 0.5, set(txtH, 'Visible', 'on'); end
-        drawnow; pause(0.015);
+        drawnow;
     end
-    pause(0.20);
+    pause(0.15);
 end
 
 function fade_in(fig, boxH, txtH)
@@ -456,7 +461,7 @@ function fade_in(fig, boxH, txtH)
     for a = linspace(1, 0, 8)
         if ~ishandle(fig), return; end
         if ishandle(boxH), set(boxH, 'FaceAlpha', a); end
-        drawnow; pause(0.015);
+        drawnow;
     end
     if ishandle(boxH), delete(boxH); end
 end
