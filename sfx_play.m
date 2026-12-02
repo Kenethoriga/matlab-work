@@ -31,6 +31,10 @@ function sfx_play(kind)
                 f = 220 + 440 * (t / max(t)).^1.5;
                 env = sin(pi * t / max(t));
                 y = 0.30 * env .* (sin(2*pi*f.*t) + 0.5*sin(4*pi*f.*t));
+            case 'step'
+                % Subtle stone footstep tap synced to Amani's stride
+                t = (0:round(0.035*Fs)) / Fs;
+                y = 0.07 * exp(-110 * t) .* sin(2 * pi * 165 * t);
             otherwise
                 return;
         end

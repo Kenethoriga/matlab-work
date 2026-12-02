@@ -5,6 +5,7 @@ function run_project(mode)
 %   run_project            play the game (type the answer, press Enter)
 %   run_project('lite')    lighter graphics for a slow computer
 %   run_project('shots')   save screenshots into the screenshots folder and exit
+%   run_project('video')   record a 20 FPS high-quality MP4 showcase into recordings/
 
 if nargin < 1, mode = 'play'; end
 here = fileparts(mfilename('fullpath'));
@@ -23,13 +24,23 @@ lite = strcmp(mode, 'lite');
 S = build_scene(ax, lite);
 H = hud_create(fig);
 
-% Lock-free input state (never overwritten by frame updates)
+% Lock-free input state & zero-lag RAM video buffer state
 keys     = [0 0 0 0];   % [W/Up, S/Down, A/Left, D/Right]
 introCmd = 0;           % 0 = none, 1 = reveal full scroll, 2 = start chapter
+isRec    = false;
+vidBuf   = {};
+vidTimes = [];
+vidCount = 0;
+vidPath  = '';
+vidRel   = '';
+vidStart = 0;
+lastVidT = -1;
+MAX_VID_FRAMES = 1500;  % Up to ~75 seconds at 20 FPS buffered in RAM
 
 G = init_state(H);
 warm_up_scene(ax, S, G);   % Compile WebGL shaders during load (zero lag on Enter)
 setappdata(fig, 'G', G);
+setappdata(fig, 'uiCmd', '');
 
 if strcmp(mode, 'shots')
     make_screenshots(fig, ax, S, H, here);
@@ -37,18 +48,36 @@ if strcmp(mode, 'shots')
     return;
 end
 
+t0 = tic; tprev = 0;
+
+if strcmp(mode, 'video')
+    start_video_rec();
+    G.recording = isRec;
+    G.msg = 'Recording MP4 showcase... Press [O] anytime to stop & save.';
+    G.msg_col = [1.0 0.45 0.40]; G.msg_t = 5;
+    setappdata(fig, 'G', G);
+end
+
 set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release, ...
     'CloseRequestFcn', @on_close);
 try_bgm(1);
 
-t0 = tic; tprev = 0;
 while ishandle(fig)
     t = toc(t0);
-    dt = min(0.10, max(0.001, t - tprev));
+    dt = min(0.16, max(0.001, t - tprev));
     tprev = t;
 
     G = getappdata(fig, 'G');
     if isempty(G), break; end
+
+    % Handle mouse clicks on bottom HUD controls
+    uiCmd = getappdata(fig, 'uiCmd');
+    if ~isempty(uiCmd)
+        setappdata(fig, 'uiCmd', '');
+        handle_action(uiCmd, '');
+        G = getappdata(fig, 'G');
+        if isempty(G) || ~ishandle(fig), break; end
+    end
 
     if introCmd == 1
         G.intro_t = 99;
@@ -61,13 +90,18 @@ while ishandle(fig)
             G.intro = false;
         end
     end
-    G.keys = keys;
+    G.keys      = keys;
+    G.recording = isRec;
+    if isRec
+        G.recTime = max(0, t - vidStart);
+    end
 
     if isfield(G, 'restart') && G.restart
         cla(ax);
         S = build_scene(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = init_state(H);
+        G.recording = isRec;
         warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
         try_bgm(1);
@@ -152,6 +186,7 @@ while ishandle(fig)
         [fadeBox, fadeTxt] = fade_out(fig, H, ['THE HIDDEN VAULT  ' dotchar() '  UNSEALED'], [0.98 0.84 0.44]);
         if ~ishandle(fig), break; end
 
+        G = update_victory_stats(G, here);
         G.chamber = 5;
         G.opening = false;
         G.at_sign = false;
@@ -163,7 +198,7 @@ while ishandle(fig)
         if isfield(H, 'storyTextWin')
             G.intro_len = numel(H.storyTextWin);
         else
-            G.intro_len = 200;
+            G.intro_len = 240;
         end
 
         setappdata(fig, 'G', G);
@@ -185,12 +220,20 @@ while ishandle(fig)
 
     % Single flush: updates display and drains all pending keyboard events
     drawnow;
+
+    % Buffer frames in RAM at 20 FPS (zero disk/H.264 lag while playing)
+    if isRec && (t - lastVidT >= 1/20)
+        lastVidT = t;
+        capture_video_frame(t - vidStart);
+    end
 end
 
-% ---- Nested Callbacks ----
+% ---- Nested Callbacks & Zero-Lag Video Helpers ----
 function on_key(~, ev)
-    key = ev.Key;
-    ch  = ev.Character;
+    handle_action(ev.Key, ev.Character);
+end
+
+function handle_action(key, ch)
     Gcur = getappdata(fig, 'G');
     if isempty(Gcur), return; end
 
@@ -199,6 +242,10 @@ function on_key(~, ev)
             close(fig);
         elseif strcmp(key, 'm')
             try_bgm('mute');
+        elseif strcmp(key, 'o')
+            toggle_video_rec();
+            Gcur.recording = isRec;
+            setappdata(fig, 'G', Gcur);
         elseif strcmp(key, 'space')
             if Gcur.intro_t * 38 < Gcur.intro_len
                 introCmd = 1;
@@ -239,8 +286,23 @@ function on_key(~, ev)
                 Gcur.msg = 'Audio unmuted.';
             end
             Gcur.msg_col = [0.62 0.93 1.00]; Gcur.msg_t = 2.5;
+        case 'o'
+            [recNow, savedLabel] = toggle_video_rec();
+            Gcur.recording = recNow;
+            if recNow
+                Gcur.msg = 'Recording MP4 showcase... Press [O] again to save.';
+                Gcur.msg_col = [1.0 0.42 0.38];
+                Gcur.msg_t = 4.0;
+            else
+                Gcur.msg = ['Video saved: ' savedLabel];
+                Gcur.msg_col = [0.45 1.0 0.55];
+                Gcur.msg_t = 6.5;
+                try_sfx('correct');
+            end
+            tprev = toc(t0);
         case 'r'
-            Gcur.puzzle = puzzle_new(Gcur.chamber);
+            oldAns = Gcur.puzzle.answer;
+            Gcur.puzzle = roll_new_puzzle(Gcur.chamber, oldAns);
             Gcur.input = ''; Gcur.wrong = 0;
             Gcur.opening = false; Gcur.at_sign = false;
             Gcur.px = 0; Gcur.py = -4; keys = [0 0 0 0]; Gcur.keys = keys;
@@ -266,8 +328,134 @@ function on_release(~, ev)
 end
 
 function on_close(~, ~)
+    if isRec
+        savedLabel = stop_video_rec();
+        if ishandle(fig) && ~isempty(savedLabel)
+            text(H.ax, 0.5, 0.5, ['VIDEO SAVED:  ' savedLabel], 'Color', [0.45 1.0 0.55], ...
+                'FontSize', 16, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+                'BackgroundColor', [0.02 0.02 0.03], 'EdgeColor', [0.45 1.0 0.55], ...
+                'Margin', 12, 'Interpreter', 'none');
+            drawnow;
+            pause(0.85);
+        end
+    end
     try_bgm(0);
     if ishandle(fig), delete(fig); end
+end
+
+function start_video_rec()
+    if isRec, return; end
+    recDir = fullfile(here, 'recordings');
+    if ~exist(recDir, 'dir'), mkdir(recDir); end
+    stamp   = datestr(now, 'yyyymmdd_HHMMSS');
+    fname   = sprintf('MathTempleRun_%s.mp4', stamp);
+    vidPath = fullfile(recDir, fname);
+    vidRel  = fullfile('recordings', fname);
+
+    vidBuf   = cell(1, MAX_VID_FRAMES);
+    vidTimes = zeros(1, MAX_VID_FRAMES);
+    vidCount = 0;
+    vidStart = toc(t0);
+    lastVidT = -1;
+    isRec    = true;
+    fprintf('>> Recording showcase video started (20 FPS RAM buffered): %s\n', vidPath);
+end
+
+function capture_video_frame(relT)
+    try
+        if ~isRec || ~ishandle(fig), return; end
+        fr = getframe(fig);
+        [h, w, ~] = size(fr.cdata);
+        if h > 800
+            fr.cdata = fr.cdata(1:2:h, 1:2:w, :);
+            [h, w, ~] = size(fr.cdata);
+        end
+        fr.cdata = fr.cdata(1:h - mod(h, 2), 1:w - mod(w, 2), :);
+
+        vidCount = vidCount + 1;
+        vidBuf{vidCount}   = fr.cdata;
+        vidTimes(vidCount) = relT;
+
+        if vidCount >= MAX_VID_FRAMES
+            stop_video_rec();
+        end
+    catch
+    end
+end
+
+function savedLabel = stop_video_rec()
+    savedLabel = '';
+    if ~isRec, return; end
+    isRec = false;
+
+    if vidCount == 0
+        vidBuf = {};
+        return;
+    end
+
+    if ishandle(fig) && isfield(H, 'msg') && ishandle(H.msg)
+        set(H.msg, 'String', 'Encoding MP4 showcase... Please wait.', ...
+            'EdgeColor', [1.0 0.85 0.48], 'Color', [1.0 0.92 0.65], 'Visible', 'on');
+        drawnow;
+    end
+
+    try
+        try
+            vObj = VideoWriter(vidPath, 'MPEG-4');
+            vObj.Quality = 95;
+        catch
+            vidPath = regexprep(vidPath, '\.mp4$', '.avi');
+            vidRel  = regexprep(vidRel,  '\.mp4$', '.avi');
+            vObj    = VideoWriter(vidPath, 'Motion JPEG AVI');
+        end
+        fpsOut = 20;
+        vObj.FrameRate = fpsOut;
+        open(vObj);
+
+        [H0, W0, ~] = size(vidBuf{1});
+        written = 0;
+        for k = 1:vidCount
+            if k < vidCount
+                tNext = vidTimes(k + 1);
+            else
+                tNext = vidTimes(k) + 1/20;
+            end
+            targetFrames = max(written + 1, round(tNext * fpsOut));
+            nRep = max(1, min(6, targetFrames - written));
+
+            frameC = vidBuf{k};
+            [fh, fw, ~] = size(frameC);
+            if fh ~= H0 || fw ~= W0
+                ri = min(fh, max(1, round(linspace(1, fh, H0))));
+                ci = min(fw, max(1, round(linspace(1, fw, W0))));
+                frameC = frameC(ri, ci, :);
+            end
+
+            for rep = 1:nRep
+                writeVideo(vObj, frameC);
+            end
+            written = written + nRep;
+        end
+        close(vObj);
+        savedLabel = vidRel;
+        fprintf('>> VIDEO SAVED SUCCESSFULLY: %s\n', vidPath);
+    catch ME
+        fprintf('>> Video save failed: %s\n', ME.message);
+    end
+
+    vidBuf   = {};
+    vidTimes = [];
+    vidCount = 0;
+end
+
+function [recNow, savedLabel] = toggle_video_rec()
+    savedLabel = '';
+    if ~isRec
+        start_video_rec();
+    else
+        savedLabel = stop_video_rec();
+    end
+    recNow = isRec;
 end
 
 end
@@ -277,6 +465,16 @@ function warm_up_scene(ax, S, G)
     update_scene(S, G, 0);
     view_set(ax, S, G.view, G);
     drawnow;
+end
+
+function P = roll_new_puzzle(ch, prevAns)
+    P = puzzle_new(ch);
+    if nargin >= 2 && ~isempty(prevAns)
+        for k = 1:8
+            if P.answer ~= prevAns, break; end
+            P = puzzle_new(ch);
+        end
+    end
 end
 
 function G = init_state(H)
@@ -291,8 +489,14 @@ function G = init_state(H)
     G.keys = [0 0 0 0];
     G.camx = 0; G.camy = -10.5; G.frame = 0;
     G.msg = 'Follow the torches to the sign, seeker.'; G.msg_col = [1 0.85 0.5]; G.msg_t = 99;
-    G.puzzle = puzzle_new(1);
+    G.puzzle = roll_new_puzzle(1);
     G.restart = false;
+    G.recording = false;
+    G.recTime = 0;
+    G.rank = 'TEMPLE SEEKER';
+    G.bestScore = 0;
+    G.bestTime = 0;
+    G.isNewBest = false;
 end
 
 function G = reset_chamber_state(G, startY, camY, ch, H)
@@ -301,13 +505,49 @@ function G = reset_chamber_state(G, startY, camY, ch, H)
     G.px = 0; G.py = startY; G.heading = 0; G.phase = 0; G.moving = false; G.cheer = false;
     G.camx = 0; G.camy = camY;
     G.keys = [0 0 0 0];
-    G.puzzle = puzzle_new(ch);
+    G.puzzle = roll_new_puzzle(ch);
     G.intro = true; G.intro_t = 0;
     fld = sprintf('storyText%d', ch);
     if isfield(H, fld)
         G.intro_len = numel(H.(fld));
     else
         G.intro_len = numel(H.storyText);
+    end
+end
+
+function G = update_victory_stats(G, here)
+    if G.score >= 1800
+        G.rank = 'GRAND ARCHITECT OF ZERO';
+    elseif G.score >= 1200
+        G.rank = 'KEEPER OF THE SEALS';
+    else
+        G.rank = 'TEMPLE SEEKER';
+    end
+
+    G.bestScore = G.score;
+    G.bestTime  = G.time;
+    G.isNewBest = true;
+
+    hsFile = fullfile(here, 'highscore.mat');
+    try
+        if exist(hsFile, 'file') == 2
+            D = load(hsFile);
+            if isfield(D, 'bestScore') && isfield(D, 'bestTime')
+                if G.score > D.bestScore || (G.score == D.bestScore && G.time < D.bestTime)
+                    G.bestScore = G.score;
+                    G.bestTime  = G.time;
+                    G.isNewBest = true;
+                else
+                    G.bestScore = D.bestScore;
+                    G.bestTime  = D.bestTime;
+                    G.isNewBest = false;
+                end
+            end
+        end
+        bestScore = G.bestScore; %#ok<NASGU>
+        bestTime  = G.bestTime;  %#ok<NASGU>
+        save(hsFile, 'bestScore', 'bestTime');
+    catch
     end
 end
 
@@ -460,15 +700,21 @@ end
 
 % ------------------------------------------------------------------------
 function try_sfx(kind)
-    if exist('sfx_play', 'file') == 2
-        sfx_play(kind);
+    try
+        if exist('sfx_play', 'file') == 2
+            sfx_play(kind);
+        end
+    catch
     end
 end
 
 function out = try_bgm(cmd)
     out = false;
-    if exist('bgm_play', 'file') == 2
-        out = bgm_play(cmd);
+    try
+        if exist('bgm_play', 'file') == 2
+            out = bgm_play(cmd);
+        end
+    catch
     end
 end
 
