@@ -37,7 +37,9 @@ if strcmp(mode, 'shots')
     return;
 end
 
-set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release);
+set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release, ...
+    'CloseRequestFcn', @on_close);
+try_bgm(1);
 
 t0 = tic; tprev = 0;
 while ishandle(fig)
@@ -68,6 +70,7 @@ while ishandle(fig)
         G = init_state(H);
         warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
+        try_bgm(1);
         tprev = toc(t0);
         continue;
     end
@@ -91,6 +94,7 @@ while ishandle(fig)
         warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
         hud_update(H, G);
+        try_bgm(2);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -113,6 +117,7 @@ while ishandle(fig)
         warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
         hud_update(H, G);
+        try_bgm(3);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -135,6 +140,7 @@ while ishandle(fig)
         warm_up_scene(ax, S, G);
         setappdata(fig, 'G', G);
         hud_update(H, G);
+        try_bgm(4);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -162,6 +168,7 @@ while ishandle(fig)
 
         setappdata(fig, 'G', G);
         hud_update(H, G);
+        try_bgm(5);
         fade_in(fig, fadeBox, fadeTxt);
         tprev = toc(t0);
         continue;
@@ -190,6 +197,8 @@ function on_key(~, ev)
     if Gcur.intro
         if strcmp(key, 'escape')
             close(fig);
+        elseif strcmp(key, 'm')
+            try_bgm('mute');
         elseif strcmp(key, 'space')
             if Gcur.intro_t * 38 < Gcur.intro_len
                 introCmd = 1;
@@ -222,6 +231,14 @@ function on_key(~, ev)
             if ~isempty(Gcur.input), Gcur.input(end) = []; end
         case 'v'
             Gcur.view = mod(Gcur.view, 3) + 1;
+        case 'm'
+            isMuted = try_bgm('mute');
+            if isMuted
+                Gcur.msg = 'Audio muted. Press [M] to unmute.';
+            else
+                Gcur.msg = 'Audio unmuted.';
+            end
+            Gcur.msg_col = [0.62 0.93 1.00]; Gcur.msg_t = 2.5;
         case 'r'
             Gcur.puzzle = puzzle_new(Gcur.chamber);
             Gcur.input = ''; Gcur.wrong = 0;
@@ -246,6 +263,11 @@ function on_release(~, ev)
         case {'leftarrow', 'a'},  keys(3) = 0;
         case {'rightarrow', 'd'}, keys(4) = 0;
     end
+end
+
+function on_close(~, ~)
+    try_bgm(0);
+    if ishandle(fig), delete(fig); end
 end
 
 end
@@ -417,7 +439,10 @@ v = str2double(G.input);
 if isnan(v)
     G.msg = 'The gate hears nothing. Type a number first.'; G.msg_col = [1 0.5 0.4]; G.msg_t = 3;
 elseif v == G.puzzle.answer
-    pts = max(100, 500 - 50 * G.wrong);
+    basePts = [200, 400, 600, 800];
+    base    = basePts(max(1, min(4, G.chamber)));
+    pts     = max(round(base * 0.20), base - round(base * 0.10) * G.wrong);
+
     G.tries = G.tries + 1; G.score = G.score + pts;
     G.opening = true; G.wrong = 0;
     G.msg = sprintf('The seal breaks!  +%d glory.  The old stone remembers you.', pts);
@@ -437,6 +462,13 @@ end
 function try_sfx(kind)
     if exist('sfx_play', 'file') == 2
         sfx_play(kind);
+    end
+end
+
+function out = try_bgm(cmd)
+    out = false;
+    if exist('bgm_play', 'file') == 2
+        out = bgm_play(cmd);
     end
 end
 
@@ -501,7 +533,7 @@ for k = 1:size(shots, 1)
     if k == 1
         G.msg = 'The gate whispers. Speak your answer, then press Enter.'; G.msg_col = [1 0.85 0.5];
     elseif k == 4
-        G.msg = 'The seal breaks!  +500 glory.  The old stone remembers you.'; G.msg_col = [0.5 1 0.55];
+        G.msg = 'The seal breaks!  +200 glory.  The old stone remembers you.'; G.msg_col = [0.5 1 0.55];
     else
         G.msg = '';
     end

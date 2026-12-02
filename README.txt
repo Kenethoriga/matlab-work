@@ -37,6 +37,7 @@ CONTROLS
                            1. Follow (perspective)
                            2. Top map (orthographic)
                            3. Side view (orthographic)
+  M                      Mute / unmute background music
   P                      Save a snapshot to screenshots/
   Esc                    Quit the game
 
@@ -80,17 +81,20 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
      - Level 2: Door leaves pivoting around their hinges: T(h) * Rz(a) * T(-h).
      - Level 3: Sliding iron/gold bolts moving with each door leaf.
 
-5. Interactive Math Puzzles, Feedback & Sound Effects (puzzle_new.m, sfx_play.m)
+5. Interactive Math Puzzles, Audio & Feedback (puzzle_new.m, sfx_play.m, bgm_play.m)
      Typing an answer at the sign and pressing Enter checks the riddle:
-     - Chamber I:   3D Vector Dot Product (A . B)
-     - Chamber II:  2x2 Matrix Determinant (det(M) = ad - bc)
-     - Chamber III: Singular 2x2 Matrix (solve for x so det(M) = 0)
-     - Chamber IV:  Linear Equations (solve for x)
+     - Chamber I:   3D Vector Dot Product (A . B) — 200 Glory
+     - Chamber II:  2x2 Matrix Determinant (det(M) = ad - bc) — 400 Glory
+     - Chamber III: Singular 2x2 Matrix (solve for x so det(M) = 0) — 600 Glory
+     - Chamber IV:  Linear Equations (solve for x) — 800 Glory
      - Correct: bolt slides back, gate leaves swing open, seal turns green,
        "THE SEAL IS BROKEN!" banner appears, sound effects play, and Amani
        can walk through to the next chamber.
      - Wrong: warning message appears, camera shakes, and a step-by-step
        hint unlocks after two misses.
+     - Audio: Synthesized per-chamber stereo ambient loops (bgm_play.m, also
+       supports custom chamber1..4.mp3/.wav files) plus synthesized sound
+       effects (sfx_play.m), toggleable anytime with M.
 
 6. Cameras & Randomization (view_set.m, puzzle_new.m)
      Switchable perspective and orthographic cameras (V key) and randomized
@@ -108,13 +112,18 @@ each stage of the journey (press Space to reveal all text or Enter to begin):
 Breaking all four seals unlocks the Victory Epilogue and reveals the Crystal
 of Zero.
 
-USER INTERFACE (hud_create.m, hud_update.m)
+USER INTERFACE & SCORING (hud_create.m, hud_update.m)
 --------------------------------------------------------------------------------
 Carved-gold & dark-stone temple HUD with dynamic per-chamber color themes:
 - Gold corner brackets, top/bottom trim bars, and 3-layer chiseled bevel
   headers with drop shadows.
-- Active chamber name, quest prompt, GLORY score (500 per riddle, -50 per miss,
-  minimum 100), attempts counter, and timer.
+- Active chamber name, quest prompt, attempts counter, timer, and progressive
+  GLORY scoring (2,000 max total; -10% per wrong attempt, 20% minimum floor):
+    Chamber I   (3D Vectors):       200 Glory  (-20 per miss, min  40)
+    Chamber II  (Determinants):     400 Glory  (-40 per miss, min  80)
+    Chamber III (Singular Matrix):  600 Glory  (-60 per miss, min 120)
+    Chamber IV  (Linear Equations): 800 Glory  (-80 per miss, min 160)
+    Total:                        2,000 Glory  (minimum total:     400)
 - Four Roman-numeral diamond seals (I–IV); the active seal pulses gold and
   turns emerald green when broken.
 - Gradient stone-tablet riddle card on the left featuring LaTeX mathematical
@@ -127,8 +136,9 @@ PERFORMANCE OPTIMIZATION
 --------------------------------------------------------------------------------
 - Static geometry is merged into single patches (mesh_add.m, mesh_patch.m)
   to minimize MATLAB draw calls.
-- Vectorized vertex math (bake_color.m, mtx_apply.m) and unlit background
-  surfaces (FaceLighting = 'none') keep WebGL rendering fast.
+- Vectorized vertex math (bake_color.m, mtx_apply.m), unlit background
+  surfaces (FaceLighting = 'none'), and shader pre-warming during chamber load
+  keep WebGL rendering fast and prevent stutter when starting a chapter.
 - Lock-free keyboard input handling and cached HUD updates (hud_update.m)
   only update graphics properties when values actually change, ensuring
   responsive controls and smooth frame rates.
@@ -147,6 +157,7 @@ PROJECT FILES
   view_set.m                  Perspective & orthographic camera setups
   hud_create.m / hud_update.m Carved-gold temple HUD & LaTeX riddle tablet
   puzzle_new.m                Randomized math riddle generator (Chambers I–IV)
+  bgm_play.m                  Synthesized per-chamber ambient background music
   sfx_play.m                  Synthesized audio feedback & transition cues
   bake_color.m, rock_noise.m  Procedural cave geometry & warm/cool lighting
   mtx_*.m                     Custom 4x4 homogeneous transform matrices
