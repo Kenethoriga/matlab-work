@@ -141,6 +141,13 @@ function S = build_explorer(ax, S)
     S.shadow.V0 = V;
     S.shadow.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', [0.05 0.04 0.04], ...
         'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
+
+    %% Contact Shadow Disc (S.exp.shadowH)
+    [Vsh, Fsh] = prim_cylinder(0.46, 0.004, 12);
+    S.exp.shadowV0 = Vsh;
+    S.exp.shadowH  = patch('Parent', ax, 'Vertices', Vsh, 'Faces', Fsh, ...
+        'FaceColor', [0.01 0.01 0.015], 'FaceAlpha', 0.48, ...
+        'EdgeColor', 'none', 'FaceLighting', 'none', 'HitTest', 'off');
 end
 
 function M = empty_mesh()

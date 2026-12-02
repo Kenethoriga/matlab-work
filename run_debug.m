@@ -1,6 +1,6 @@
 function run_debug(startChamber, skipIntro, lite)
 % RUN_DEBUG  Universal debug runner for Math Temple Run.
-%            Supports jumping into any chamber (1, 2, 3, 4+).
+%            Supports jumping into any chamber (1, 2, 3, 4+) & Victory Epilogue.
 %
 %   run_debug                 -> starts in Chamber I, skips intro
 %   run_debug(3)              -> starts in Chamber III (The Void)
@@ -12,6 +12,8 @@ function run_debug(startChamber, skipIntro, lite)
 %   [  /  ]       : Jump to Previous / Next Chamber
 %   F5            : Auto-solve puzzle & open gate
 %   F6            : Teleport to sign (or past open gate)
+%   V             : Cycle Camera 1–4 (includes 360° Showcase Orbit)
+%   F             : Toggle wireframe mesh topology inspector
 
     if nargin < 1 || isempty(startChamber), startChamber = 1;     end
     if nargin < 2 || isempty(skipIntro),    skipIntro    = true;  end
@@ -42,11 +44,13 @@ function run_debug(startChamber, skipIntro, lite)
     H  = hud_create(fig);
 
     % Initialize base game state
-    G.view = 1; G.score = 0; G.tries = 0; G.correct = 0; G.failed = 0;
+    G.view = 1; G.wireframe = false; G.score = 0; G.tries = 0; G.correct = 0; G.failed = 0;
     G.time = 0; G.frame = 0; G.switch_to = 0; G.shot = '';
     G.maxCh = maxCh;
+    G.rank = 'TEMPLE SEEKER'; G.bestScore = 0; G.bestTime = 0; G.isNewBest = false;
     [S, G] = load_chamber(ax, H, G, startChamber, lite, skipIntro);
     setappdata(fig, 'G', G);
+    setappdata(fig, 'uiCmd', '');
 
     set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release);
     t0 = tic; tprev = 0;
@@ -55,6 +59,15 @@ function run_debug(startChamber, skipIntro, lite)
         t = toc(t0); dt = min(0.1, t - tprev); tprev = t;
         G = getappdata(fig, 'G');
         if isempty(G), break; end
+
+        % Support clickable bottom HUD bar buttons in debug mode
+        uiCmd = getappdata(fig, 'uiCmd');
+        if ~isempty(uiCmd)
+            setappdata(fig, 'uiCmd', '');
+            on_key(fig, struct('Key', uiCmd, 'Character', ''));
+            G = getappdata(fig, 'G');
+            if isempty(G) || ~ishandle(fig), break; end
+        end
 
         % Instant debug chamber switch (F1-F4 or [ / ])
         if G.switch_to > 0
@@ -68,11 +81,25 @@ function run_debug(startChamber, skipIntro, lite)
 
         G = step_state(G, dt);
 
-        % Normal gate-walk transitions to the next available chamber
+        % Normal gate-walk transitions to the next available chamber & Victory Epilogue
         if G.opening && G.py >= 14.5 && G.chamber < G.maxCh
             try_sfx('transition');
             [S, G] = load_chamber(ax, H, G, G.chamber + 1, lite, skipIntro);
             setappdata(fig, 'G', G);
+            tprev = toc(t0);
+            continue;
+        elseif G.opening && G.py >= 14.5 && G.chamber == G.maxCh
+            try_sfx('transition');
+            G = update_victory_stats(G, here);
+            G.chamber   = 5;
+            G.opening   = false;
+            G.at_sign   = false;
+            G.keys      = [0 0 0 0];
+            G.intro     = true;
+            G.intro_t   = 0;
+            G.intro_len = 500;
+            setappdata(fig, 'G', G);
+            hud_update(H, G);
             tprev = toc(t0);
             continue;
         end
@@ -94,6 +121,7 @@ end
 % ------------------------------------------------------------------------
 function [S, G] = load_chamber(ax, H, G, ch, lite, skipIntro)
     cla(ax);
+    apply_wireframe_mode([], false);
     G.chamber = ch;
     G.open_t = 0; G.opening = false; G.at_sign = false;
     G.input = ''; G.wrong = 0; G.shake_t = 0;
@@ -116,8 +144,8 @@ function [S, G] = load_chamber(ax, H, G, ch, lite, skipIntro)
             G.py = -4.0; G.camy = -10.5;
             G.msg_col = [1.00 0.55 0.25];
         else
-            G.py = -3.5; G.camy = -10.0;
-            G.msg_col = [0.85 0.95 0.65];
+            G.py = -4.0; G.camy = -10.5;
+            G.msg_col = [0.35 0.92 1.00];
         end
     end
 
@@ -139,6 +167,43 @@ function [S, G] = load_chamber(ax, H, G, ch, lite, skipIntro)
 end
 
 % ------------------------------------------------------------------------
+function G = update_victory_stats(G, here)
+    if G.score >= 1800
+        G.rank = 'GRAND ARCHITECT OF ZERO';
+    elseif G.score >= 1200
+        G.rank = 'KEEPER OF THE SEALS';
+    else
+        G.rank = 'TEMPLE SEEKER';
+    end
+
+    G.bestScore = G.score;
+    G.bestTime  = G.time;
+    G.isNewBest = true;
+
+    hsFile = fullfile(here, 'highscore.mat');
+    try
+        if exist(hsFile, 'file') == 2
+            D = load(hsFile);
+            if isfield(D, 'bestScore') && isfield(D, 'bestTime')
+                if G.score > D.bestScore || (G.score == D.bestScore && G.time < D.bestTime)
+                    G.bestScore = G.score;
+                    G.bestTime  = G.time;
+                    G.isNewBest = true;
+                else
+                    G.bestScore = D.bestScore;
+                    G.bestTime  = D.bestTime;
+                    G.isNewBest = false;
+                end
+            end
+        end
+        bestScore = G.bestScore; %#ok<NASGU>
+        bestTime  = G.bestTime;  %#ok<NASGU>
+        save(hsFile, 'bestScore', 'bestTime');
+    catch
+    end
+end
+
+% ------------------------------------------------------------------------
 function G = step_state(G, dt)
     if G.opening
         G.open_t = min(1, G.open_t + dt / 3.4);
@@ -147,7 +212,7 @@ function G = step_state(G, dt)
     end
     G.shake_t = max(0, G.shake_t - dt * 1.6);
     if G.intro, G.intro_t = G.intro_t + dt; end
-    if ~G.opening && ~G.intro, G.time = G.time + dt; end
+    if ~G.opening && ~G.intro && G.chamber <= 4, G.time = G.time + dt; end
     G.cheer = G.opening && G.open_t < 1;
 
     tx = 0.6 * G.px;
@@ -164,19 +229,23 @@ function G = step_state(G, dt)
         G.camx = G.camx + 0.16 * sin(G.frame * 1.9) * G.shake_t;
     end
 
-    d = [G.keys(4) - G.keys(3), G.keys(1) - G.keys(2)];
-    G.moving = any(d ~= 0);
-    if G.moving
-        d = d / norm(d);
-        G.px = G.px + 4.2 * d(1) * dt;
-        G.py = G.py + 4.2 * d(2) * dt;
-        target = atan2(-d(1), d(2));
-        diff = mod(target - G.heading + pi, 2*pi) - pi;
-        G.heading = G.heading + diff * min(1, 12 * dt);
-        G.phase = G.phase + 9 * dt;
+    if ~G.intro && G.chamber <= 4
+        d = [G.keys(4) - G.keys(3), G.keys(1) - G.keys(2)];
+        G.moving = any(d ~= 0);
+        if G.moving
+            d = d / norm(d);
+            G.px = G.px + 4.2 * d(1) * dt;
+            G.py = G.py + 4.2 * d(2) * dt;
+            target = atan2(-d(1), d(2));
+            diff = mod(target - G.heading + pi, 2*pi) - pi;
+            G.heading = G.heading + diff * min(1, 12 * dt);
+            G.phase = G.phase + 9 * dt;
+        end
+    else
+        G.moving = false;
     end
 
-    if G.chamber == 2
+    if G.chamber == 2 || G.chamber == 4
         G.px = max(-1.65, min(1.65, G.px));
     elseif G.chamber == 3
         G.px = max(-2.10, min(2.10, G.px));
@@ -215,15 +284,18 @@ end
 
 % ------------------------------------------------------------------------
 function draw_frame(ax, S, H, G, t)
-    update_scene(S, G, t);
-    view_set(ax, S, G.view, G);
-    P = G.puzzle;
-    if isfield(S, 'panelText') && numel(S.panelText) >= 4
-        ttl = P.place; if isfield(P, 'title'), ttl = P.title; end
-        set(S.panelText(1), 'String', ttl);
-        set(S.panelText(2), 'String', P.line1);
-        set(S.panelText(3), 'String', P.line2);
-        set(S.panelText(4), 'String', P.ask);
+    if ~G.intro
+        update_scene(S, G, t);
+        apply_wireframe_mode(ax, isfield(G, 'wireframe') && G.wireframe);
+        view_set(ax, S, G.view, G);
+        P = G.puzzle;
+        if isfield(S, 'panelText') && numel(S.panelText) >= 4
+            ttl = P.place; if isfield(P, 'title'), ttl = P.title; end
+            set(S.panelText(1), 'String', ttl);
+            set(S.panelText(2), 'String', P.line1);
+            set(S.panelText(3), 'String', P.line2);
+            set(S.panelText(4), 'String', P.ask);
+        end
     end
     hud_update(H, G);
 end
@@ -234,7 +306,10 @@ function on_key(fig, ev)
     key = ev.Key; ch = ev.Character;
     if G.intro
         if strcmp(key, 'escape'), close(fig); return;
-        elseif any(strcmp(key, {'return', 'enter', 'space'}))
+        elseif G.chamber == 5 && any(strcmp(key, {'return', 'enter'}))
+            G.score = 0; G.tries = 0; G.correct = 0; G.failed = 0; G.time = 0;
+            G.switch_to = 1;
+        elseif G.chamber ~= 5 && any(strcmp(key, {'return', 'enter', 'space'}))
             if G.intro_t * 48 < G.intro_len, G.intro_t = 99; else, G.intro = false; end
         end
         setappdata(fig, 'G', G);
@@ -272,7 +347,15 @@ function on_key(fig, ev)
         case 'backspace'
             if ~isempty(G.input), G.input(end) = []; end
         case 'v'
-            G.view = mod(G.view, 3) + 1;
+            G.view = mod(G.view, 4) + 1;
+        case 'f'
+            G.wireframe = ~G.wireframe;
+            if G.wireframe
+                G.msg = '[DEBUG] Wireframe Topology Inspector: ON  (Press [F] to restore)';
+            else
+                G.msg = '[DEBUG] Wireframe Topology Inspector: OFF';
+            end
+            G.msg_col = [0.58 0.93 1.00]; G.msg_t = 3.0;
         case 'r'
             G.puzzle = puzzle_new(G.chamber); G.input = ''; G.wrong = 0;
             G.opening = false; G.at_sign = false; G.px = 0; G.py = -3; G.keys = [0 0 0 0];
@@ -297,6 +380,37 @@ function on_release(fig, ev)
         case {'rightarrow', 'd'}, G.keys(4) = 0;
     end
     setappdata(fig, 'G', G);
+end
+
+% ------------------------------------------------------------------------
+function apply_wireframe_mode(ax, wf)
+    persistent lastAx lastWf
+    if isempty(ax)
+        lastAx = [];
+        lastWf = false;
+        return;
+    end
+    if isequal(lastAx, ax) && isequal(lastWf, wf)
+        return;
+    end
+    lastAx = ax;
+    lastWf = wf;
+
+    objs = [findobj(ax, 'Type', 'patch'); findobj(ax, 'Type', 'surface')];
+    for k = 1:numel(objs)
+        h = objs(k);
+        if ~ishandle(h), continue; end
+        if ~isappdata(h, 'origEdge')
+            setappdata(h, 'origEdge', get(h, 'EdgeColor'));
+            setappdata(h, 'origLW',   get(h, 'LineWidth'));
+        end
+        if wf
+            set(h, 'EdgeColor', [0.35 0.92 1.00], 'LineWidth', 0.6);
+        else
+            set(h, 'EdgeColor', getappdata(h, 'origEdge'), ...
+                   'LineWidth', getappdata(h, 'origLW'));
+        end
+    end
 end
 
 % ------------------------------------------------------------------------

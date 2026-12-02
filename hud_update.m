@@ -124,9 +124,24 @@ function hud_update(H, G)
             set([H.introTitle, H.introTitleBv, H.introTitleSh], 'String', ttlStr);
             set(H.introTitle, 'Color', accent);
             set(H.introSub,   'String', subStr);
+
+            pos = getpixelposition(ancestor(H.ax, 'figure'));
+            sc  = max(1.0, min(1.18, pos(4) / 540));
+            if ch >= 5
+                set([H.introBody, H.introBodySh], 'FontSize', round(14.0 * sc * 2) / 2);
+            else
+                bFS = getappdata(H.introBody, 'baseFS');
+                if ~isempty(bFS)
+                    set([H.introBody, H.introBodySh], 'FontSize', round(bFS * sc * 2) / 2);
+                end
+            end
         end
 
-        n = min(numel(txt), max(1, floor(G.intro_t * 38)));
+        if ch >= 5
+            n = numel(txt);
+        else
+            n = min(numel(txt), max(1, floor(G.intro_t * 38)));
+        end
         if cache.introN ~= n
             cache.introN = n;
             set([H.introBody, H.introBodySh], 'String', txt(1:n));
@@ -173,9 +188,11 @@ function hud_update(H, G)
 
     names = {['Camera 1  ' mid '  Follow (Perspective)'], ...
              ['Camera 2  ' mid '  Top Map (Orthographic)'], ...
-             ['Camera 3  ' mid '  Side View (Orthographic)']};
-    if ~strcmp(cache.view, names{G.view})
-        cache.view = names{G.view};
+             ['Camera 3  ' mid '  Side View (Orthographic)'], ...
+             ['Camera 4  ' mid '  Showcase Orbit (360°)']};
+    vIdx = max(1, min(numel(names), G.view));
+    if ~strcmp(cache.view, names{vIdx})
+        cache.view = names{vIdx};
         set(H.view, 'String', cache.view);
     end
 

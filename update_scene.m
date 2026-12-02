@@ -29,10 +29,17 @@ function update_scene(S, G, t)
             mtx_apply(M_gate * M_leaf * M_bolt, S.gate.(['bolt' side{1}]).V0));
     end
 
-    % Rune & gate light glow brighter as the seal breaks
+    % Rune & gate light react to typing, wrong attempts, and seal breaking
     if G.opening
         set(S.rune, 'FaceColor', [0.25 0.95 0.45], 'EdgeColor', [0.80 1.0 0.85]);
         set(S.gateLight, 'Color', [0.35 0.90 0.45] * leafEase);
+    elseif G.shake_t > 0.05
+        set(S.rune, 'FaceColor', [1.00 0.18 0.14]);
+        set(S.gateLight, 'Color', [0 0 0]);
+    elseif G.at_sign
+        pulse = 0.82 + 0.18 * sin(t * (4.0 + 2.5 * numel(G.input)));
+        set(S.rune, 'FaceColor', [1.00 0.78 0.24] * pulse);
+        set(S.gateLight, 'Color', [0 0 0]);
     else
         pulse = 0.80 + 0.20 * sin(t * 3.5);
         set(S.rune, 'FaceColor', [0.92 0.18 0.12] * pulse);
@@ -126,6 +133,10 @@ function update_scene(S, G, t)
     shScale = max(0.75, 1.0 - bob * 0.9);
     set(S.shadow.h, 'Vertices', mtx_apply( ...
         mtx_translate(G.px, G.py, 0.03) * mtx_scale(shScale, shScale, 1), S.shadow.V0));
+    if isfield(S, 'exp') && isfield(S.exp, 'shadowH') && ishandle(S.exp.shadowH)
+        set(S.exp.shadowH, 'Vertices', mtx_apply( ...
+            mtx_translate(G.px, G.py, 0.072) * mtx_scale(shScale, shScale, 1), S.exp.shadowV0));
+    end
 
     %% 3. Floating Crystal & Pulsing Portal Glow
     M_crys = mtx_translate(-2.6, 6.5, 2.0 + 0.22 * sin(t * 2.4)) * mtx_rotz(t * 1.4);
@@ -248,5 +259,11 @@ function update_scene(S, G, t)
         % Pulsing cosmic singularity light
         p = 0.75 + 0.25 * sin(t * 2.5);
         set(V.light, 'Color', min(1, [0.55 0.35 1.00] * p));
+    end
+
+    %% 7. Chamber IV: Levitating Crystal of Zero
+    if G.chamber == 4 && isfield(S, 'zeroCrystal') && ishandle(S.zeroCrystal.h)
+        Mz = mtx_translate(0, 14.2, 2.05 + 0.22 * sin(t * 2.4)) * mtx_rotz(t * 1.4);
+        set(S.zeroCrystal.h, 'Vertices', mtx_apply(Mz, S.zeroCrystal.V0));
     end
 end

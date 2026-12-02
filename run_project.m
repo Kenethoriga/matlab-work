@@ -38,6 +38,7 @@ lastVidT = -1;
 MAX_VID_FRAMES = 1500;  % Up to ~75 seconds at 20 FPS buffered in RAM
 
 G = init_state(H);
+apply_wireframe_mode([], false);
 warm_up_scene(ax, S, G);   % Compile WebGL shaders during load (zero lag on Enter)
 setappdata(fig, 'G', G);
 setappdata(fig, 'uiCmd', '');
@@ -98,6 +99,7 @@ while ishandle(fig)
 
     if isfield(G, 'restart') && G.restart
         cla(ax);
+        apply_wireframe_mode([], false);
         S = build_scene(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = init_state(H);
@@ -119,6 +121,7 @@ while ishandle(fig)
 
         G.chamber = 2;
         cla(ax);
+        apply_wireframe_mode([], false);
         S = build_chamber2(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = reset_chamber_state(G, -4.0, -10.5, 2, H);
@@ -142,6 +145,7 @@ while ishandle(fig)
 
         G.chamber = 3;
         cla(ax);
+        apply_wireframe_mode([], false);
         S = build_chamber3(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = reset_chamber_state(G, -3.0, -9.5, 3, H);
@@ -165,6 +169,7 @@ while ishandle(fig)
 
         G.chamber = 4;
         cla(ax);
+        apply_wireframe_mode([], false);
         S = build_chamber4(ax, lite);
         keys = [0 0 0 0]; introCmd = 0;
         G = reset_chamber_state(G, -4.0, -10.5, 4, H);
@@ -195,11 +200,7 @@ while ishandle(fig)
         G.keys    = keys;
         G.intro   = true;
         G.intro_t = 0;
-        if isfield(H, 'storyTextWin')
-            G.intro_len = numel(H.storyTextWin);
-        else
-            G.intro_len = 240;
-        end
+        G.intro_len = 500;
 
         setappdata(fig, 'G', G);
         hud_update(H, G);
@@ -247,16 +248,18 @@ function handle_action(key, ch)
             Gcur.recording = isRec;
             setappdata(fig, 'G', Gcur);
         elseif strcmp(key, 'space')
-            if Gcur.intro_t * 38 < Gcur.intro_len
-                introCmd = 1;
-            else
-                introCmd = 2;
+            if Gcur.chamber ~= 5
+                if Gcur.intro_t * 38 < Gcur.intro_len
+                    introCmd = 1;
+                else
+                    introCmd = 2;
+                end
             end
-        elseif any(strcmp(key, {'return', 'enter', 'w', 'uparrow'}))
+        elseif any(strcmp(key, {'return', 'enter'}))
             introCmd = 2;
-            if any(strcmp(key, {'w', 'uparrow'}))
-                keys(1) = 1;
-            end
+        elseif any(strcmp(key, {'w', 'uparrow'})) && Gcur.chamber ~= 5
+            introCmd = 2;
+            keys(1) = 1;
         end
         return;
     end
@@ -277,7 +280,15 @@ function handle_action(key, ch)
         case 'backspace'
             if ~isempty(Gcur.input), Gcur.input(end) = []; end
         case 'v'
-            Gcur.view = mod(Gcur.view, 3) + 1;
+            Gcur.view = mod(Gcur.view, 4) + 1;
+        case 'f'
+            Gcur.wireframe = ~Gcur.wireframe;
+            if Gcur.wireframe
+                Gcur.msg = 'Wireframe Topology Inspector: ON  (Press [F] to restore shading)';
+            else
+                Gcur.msg = 'Wireframe Topology Inspector: OFF';
+            end
+            Gcur.msg_col = [0.58 0.93 1.00]; Gcur.msg_t = 3.0;
         case 'm'
             isMuted = try_bgm('mute');
             if isMuted
@@ -461,6 +472,36 @@ end
 end
 
 % ------------------------------------------------------------------------
+function apply_wireframe_mode(ax, wf)
+    persistent lastAx lastWf
+    if isempty(ax)
+        lastAx = [];
+        lastWf = false;
+        return;
+    end
+    if isequal(lastAx, ax) && isequal(lastWf, wf)
+        return;
+    end
+    lastAx = ax;
+    lastWf = wf;
+
+    objs = [findobj(ax, 'Type', 'patch'); findobj(ax, 'Type', 'surface')];
+    for k = 1:numel(objs)
+        h = objs(k);
+        if ~ishandle(h), continue; end
+        if ~isappdata(h, 'origEdge')
+            setappdata(h, 'origEdge', get(h, 'EdgeColor'));
+            setappdata(h, 'origLW',   get(h, 'LineWidth'));
+        end
+        if wf
+            set(h, 'EdgeColor', [0.35 0.92 1.00], 'LineWidth', 0.6);
+        else
+            set(h, 'EdgeColor', getappdata(h, 'origEdge'), ...
+                   'LineWidth', getappdata(h, 'origLW'));
+        end
+    end
+end
+
 function warm_up_scene(ax, S, G)
     update_scene(S, G, 0);
     view_set(ax, S, G.view, G);
@@ -479,7 +520,7 @@ end
 
 function G = init_state(H)
     G.chamber = 1;
-    G.open_t = 0; G.opening = false; G.view = 1;
+    G.open_t = 0; G.opening = false; G.view = 1; G.wireframe = false;
     G.input = ''; G.wrong = 0; G.shake_t = 0;
     G.px = 0; G.py = -4; G.heading = 0; G.phase = 0; G.moving = false; G.cheer = false;
     G.at_sign = false;
@@ -637,7 +678,7 @@ if G.py > 11 && G.opening && G.msg_t > 50
         G.msg = 'Descending into Chamber IV: The Crystal Caverns...';
         G.msg_col = [0.35 0.92 1.00]; G.msg_t = 4;
     else
-        G.msg = 'Entering the Hidden Vault of Zero...';
+        G.msg = 'Claiming the Crystal of Zero in the Hidden Vault...';
         G.msg_col = [0.5 1 0.55]; G.msg_t = 4;
     end
 end
@@ -655,6 +696,7 @@ end
 function draw_frame(ax, S, H, G, t)
 if ~G.intro
     update_scene(S, G, t);
+    apply_wireframe_mode(ax, isfield(G, 'wireframe') && G.wireframe);
     view_set(ax, S, G.view, G);
     P = G.puzzle;
     if isfield(S, 'panelText') && numel(S.panelText) >= 4
