@@ -15,7 +15,9 @@ HOW TO RUN (MATLAB — no toolboxes required)
 Optional launch modes:
 - Lightweight mode (slower PCs; coarser geometry, reduced particles):
         run_project('lite')
-- Jump directly to a specific chamber (ch = 1, 2, 3, or 4) for testing:
+- Direct chamber & Victory Epilogue testing (ch = 1, 2, 3, or 4; supports
+  F1–F4 chamber jumps, F5 auto-solve, F6 warp, [V] 4-camera cycle, [F] wireframe,
+  and [O] MP4 video recording):
         run_debug(2)
 - Automated screenshots (saved to the screenshots/ folder):
         run_project('shots')
@@ -34,13 +36,15 @@ CONTROLS (Keyboard & Clickable Bottom HUD Bar)
   W A S D / Arrow Keys   Walk the explorer (camera follows smoothly)
   0-9 and -              Type your numeric answer
   Backspace              Delete last character
-  Space                  Reveal the full story scroll text immediately
-  Enter                  Start/continue chapter, or submit your answer
+  Space                  Reveal the full story or victory scroll text immediately
+  Enter                  Start/continue chapter, submit answer, or replay at end
   R                      Generate a new non-repeating riddle & re-seal gate
   V                      Cycle camera view:
                            1. Follow (perspective)
                            2. Top map (orthographic)
                            3. Side view (orthographic)
+                           4. Showcase orbit (360° interior perspective)
+  F                      Toggle Wireframe Topology Inspector (cyan mesh overlay)
   M                      Mute / unmute background music
   P                      Save a PNG snapshot to screenshots/
   O                      Start / stop 20 FPS MP4 video recording (recordings/)
@@ -74,15 +78,16 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
      All transforms use our own homogeneous matrices (mtx_translate, mtx_scale,
      mtx_rotx, mtx_roty, mtx_rotz, mtx_apply) — no makehgtform or hgtransform.
      Used to animate flames, floating crystals, the explorer's limbs, the
-     3-ring singularity, and the temple gates.
+     grounded contact shadow, the 3-ring singularity, and the temple gates.
 
 3. Articulated Explorer Character (build_explorer.m, update_scene.m)
      Hierarchical body rig (body -> thigh -> shin; body -> upper arm -> forearm)
-     with bending knees and elbows, walking animation, celebratory cheer animation
-     when breaking a seal, and collision against closed gates. Styled with a
-     royal teal tunic, crimson scarf, leather belt with gold buckle, cross-body
-     strap, feathered explorer hat, leather backpack with gold clasps and bedroll,
-     and cuffed boots/gloves.
+     with bending knees and elbows, flowing cape physics, walking animation,
+     celebratory cheer animation when breaking a seal, collision against closed
+     gates, and a grounded contact shadow disc beneath Amani's feet that scales
+     dynamically with stride/jump height. Styled with a royal teal tunic, crimson
+     scarf, leather belt with gold buckle, feathered explorer hat, leather
+     backpack with gold clasps and bedroll, and cuffed boots/gloves.
 
 4. 3-Level Transform Hierarchy (update_scene.m)
      Each temple gate uses:   world = M_gate * M_leaf * M_bolt
@@ -90,12 +95,16 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
      - Level 2: Door leaves pivoting around their hinges: T(h) * Rz(a) * T(-h).
      - Level 3: Sliding iron/gold bolts moving with each door leaf.
 
-5. Interactive Math Puzzles, Audio & Feedback (puzzle_new.m, sfx_play.m, bgm_play.m)
+5. Interactive Math Puzzles, Audio & Visual Feedback (puzzle_new.m, update_scene.m,
+   sfx_play.m, bgm_play.m)
      Typing an answer at the sign and pressing Enter checks the riddle:
      - Chamber I:   3D Vector Dot Product (A . B) — 200 Glory
      - Chamber II:  2x2 Matrix Determinant (det(M) = ad - bc) — 400 Glory
      - Chamber III: Singular 2x2 Matrix (solve for x so det(M) = 0) — 600 Glory
      - Chamber IV:  Linear Equations (solve for x) — 800 Glory
+     - Reactive Gate Medallion: Pulses gold faster as digits are typed at the
+       sign, flashes crimson on wrong answers, and turns emerald green when
+       unsealed.
      - Correct: bolt slides back, gate leaves swing open, seal turns green,
        "THE SEAL IS BROKEN!" banner appears, sound effects play, and Amani
        can walk through to the next chamber.
@@ -105,10 +114,14 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
        supports custom chamber1..4.mp3/.wav files) plus synthesized sound
        effects (sfx_play.m), toggleable anytime with M.
 
-6. Cameras, Randomization & Built-In Video Capture (view_set.m, run_project.m)
-     Switchable perspective and orthographic cameras (V key), non-repeating
-     randomized math riddles across all four chambers (R key), and an
-     integrated VideoWriter MP4 recorder (O key or run_project('video')).
+6. Cameras, Wireframe Inspector & Built-In Video Capture (view_set.m,
+   run_project.m, run_debug.m)
+     Four switchable perspective and orthographic cameras (V key, including a
+     360° interior Showcase Orbit around Amani in every chamber), a live
+     Wireframe Topology Inspector (F key) for demonstrating underlying polygon
+     meshes, non-repeating randomized math riddles (R key), and an integrated
+     VideoWriter MP4 recorder (O key in both run_project and run_debug, or
+     run_project('video')).
 
 STORY, RANKS & HIGH SCORES
 --------------------------------------------------------------------------------
@@ -120,9 +133,9 @@ each stage of the journey (press Space to reveal all text or Enter to begin):
 - Chamber III: The Void — The Astral Gate (Singularity / Collapse to Zero)
 - Chamber IV:  Crystal Caverns — The Hidden Vault (Linear Equations)
 
-Breaking all four seals unlocks the Victory Epilogue, reveals the Crystal of
-Zero, awards a Glory Rank title, and saves your personal best score and time to
-highscore.mat:
+Breaking all four seals unlocks the Victory Epilogue, types out your Final
+Glory, Attempts, Completion Time, Rank title, and Personal Best record inside
+the parchment scroll, and saves your high score to highscore.mat:
 - 1,800 – 2,000 Glory:   Grand Architect of Zero
 - 1,200 – 1,799 Glory:   Keeper of the Seals
 - Below 1,200 Glory:     Temple Seeker
@@ -157,25 +170,27 @@ PERFORMANCE OPTIMIZATION
 - Vectorized vertex math (bake_color.m, mtx_apply.m), unlit background
   surfaces (FaceLighting = 'none'), and shader pre-warming during chamber load
   keep WebGL rendering fast and prevent stutter when starting a chapter.
-- Lock-free keyboard input handling and cached HUD updates (hud_update.m)
-  only update graphics properties when values actually change.
-- Zero-lag RAM-buffered video capture: pressing [O] buffers frames in memory
-  at 20 FPS with no disk/H.264 stalls during gameplay, then encodes a 95%
-  quality MP4 with 1:1 real-time frame pacing and even H.264 dimensions when
-  recording stops.
+- Event-cached wireframe toggling (apply_wireframe_mode) and cached HUD
+  updates (hud_update.m) only touch graphics handles when state changes,
+  incurring zero per-frame overhead during normal gameplay.
+- Lock-free keyboard input handling and zero-lag RAM-buffered video capture:
+  pressing [O] buffers frames in memory at 20 FPS with no disk/H.264 stalls
+  during gameplay, then encodes a 95% quality MP4 with 1:1 real-time frame
+  pacing and even H.264 dimensions when recording stops.
 
 PROJECT FILES
 --------------------------------------------------------------------------------
   Play_Game.m                 One-click launcher script for MATLAB's Run button
   run_project.m               Main entry point (game loop, transitions, video)
-  run_debug.m                 Direct chamber launcher for testing (1–4)
+  run_debug.m                 Direct chamber launcher (1–4), Victory Epilogue &
+                              debug MP4 recording
   build_scene.m               Chamber I: Temple corridor, columns & gate
   build_chamber2.m            Chamber II: The Inferno volcanic chasm & gate
   build_chamber3.m            Chamber III: The Void cosmic cavern & gate
   build_chamber4.m            Chamber IV: Crystal Caverns & Sanctum gate
-  build_explorer.m            Articulated explorer character (Amani)
-  update_scene.m              Per-frame animation & 3-level gate transforms
-  view_set.m                  Perspective & orthographic camera setups
+  build_explorer.m            Articulated explorer character (Amani) & shadow
+  update_scene.m              Per-frame animation, reactive rune & gate hierarchy
+  view_set.m                  4 camera modes (follow, top/side ortho & 360° orbit)
   hud_create.m / hud_update.m Carved-gold temple HUD & high-legibility cards
   puzzle_new.m                Randomized math riddle generator (Chambers I–IV)
   bgm_play.m                  Synthesized per-chamber ambient background music

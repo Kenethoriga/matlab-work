@@ -14,6 +14,7 @@ function run_debug(startChamber, skipIntro, lite)
 %   F6            : Teleport to sign (or past open gate)
 %   V             : Cycle Camera 1–4 (includes 360° Showcase Orbit)
 %   F             : Toggle wireframe mesh topology inspector
+%   O             : Start / Stop 20 FPS MP4 showcase recording
 
     if nargin < 1 || isempty(startChamber), startChamber = 1;     end
     if nargin < 2 || isempty(skipIntro),    skipIntro    = true;  end
@@ -43,16 +44,29 @@ function run_debug(startChamber, skipIntro, lite)
     ax = axes('Parent', fig, 'Position', [0 0 1 1]);
     H  = hud_create(fig);
 
+    % Zero-lag RAM video buffer state
+    isRec    = false;
+    vidBuf   = {};
+    vidTimes = [];
+    vidCount = 0;
+    vidPath  = '';
+    vidRel   = '';
+    vidStart = 0;
+    lastVidT = -1;
+    MAX_VID_FRAMES = 1500;  % Up to ~75 seconds at 20 FPS buffered in RAM
+
     % Initialize base game state
     G.view = 1; G.wireframe = false; G.score = 0; G.tries = 0; G.correct = 0; G.failed = 0;
     G.time = 0; G.frame = 0; G.switch_to = 0; G.shot = '';
     G.maxCh = maxCh;
+    G.recording = false; G.recTime = 0;
     G.rank = 'TEMPLE SEEKER'; G.bestScore = 0; G.bestTime = 0; G.isNewBest = false;
     [S, G] = load_chamber(ax, H, G, startChamber, lite, skipIntro);
     setappdata(fig, 'G', G);
     setappdata(fig, 'uiCmd', '');
 
-    set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release);
+    set(fig, 'KeyPressFcn', @on_key, 'KeyReleaseFcn', @on_release, ...
+        'CloseRequestFcn', @on_close);
     t0 = tic; tprev = 0;
 
     while ishandle(fig)
@@ -60,11 +74,16 @@ function run_debug(startChamber, skipIntro, lite)
         G = getappdata(fig, 'G');
         if isempty(G), break; end
 
+        G.recording = isRec;
+        if isRec
+            G.recTime = max(0, t - vidStart);
+        end
+
         % Support clickable bottom HUD bar buttons in debug mode
         uiCmd = getappdata(fig, 'uiCmd');
         if ~isempty(uiCmd)
             setappdata(fig, 'uiCmd', '');
-            on_key(fig, struct('Key', uiCmd, 'Character', ''));
+            on_key([], struct('Key', uiCmd, 'Character', ''));
             G = getappdata(fig, 'G');
             if isempty(G) || ~ishandle(fig), break; end
         end
@@ -113,9 +132,255 @@ function run_debug(startChamber, skipIntro, lite)
             G.shot = ''; setappdata(fig, 'G', G);
         end
         drawnow;
+
+        % Buffer frames in RAM at 20 FPS (zero disk/H.264 lag while playing)
+        if isRec && (t - lastVidT >= 1/20)
+            lastVidT = t;
+            capture_video_frame(t - vidStart);
+        end
+
         spare = 1 / 60 - (toc(t0) - t);
         if spare > 0.002, pause(spare); end
     end
+
+% ---- Nested Callbacks & Zero-Lag Video Helpers ----
+function on_key(~, ev)
+    Gcur = getappdata(fig, 'G');
+    if isempty(Gcur), return; end
+    key = ev.Key; ch = ev.Character;
+
+    if Gcur.intro
+        if strcmp(key, 'escape')
+            close(fig); return;
+        elseif strcmp(key, 'o')
+            toggle_video_rec();
+            Gcur.recording = isRec;
+        elseif Gcur.chamber == 5 && strcmp(key, 'space')
+            Gcur.intro_t = 99;
+        elseif Gcur.chamber == 5 && any(strcmp(key, {'return', 'enter'}))
+            Gcur.score = 0; Gcur.tries = 0; Gcur.correct = 0; Gcur.failed = 0; Gcur.time = 0;
+            Gcur.switch_to = 1;
+        elseif Gcur.chamber ~= 5 && any(strcmp(key, {'return', 'enter', 'space'}))
+            if Gcur.intro_t * 48 < Gcur.intro_len
+                Gcur.intro_t = 99;
+            else
+                Gcur.intro = false;
+            end
+        end
+        setappdata(fig, 'G', Gcur);
+        return;
+    end
+
+    switch key
+        case 'escape', close(fig); return;
+        case 'f1',     Gcur.switch_to = 1;
+        case 'f2',     Gcur.switch_to = 2;
+        case 'f3',     Gcur.switch_to = 3;
+        case 'f4',     Gcur.switch_to = 4;
+        case 'leftbracket'
+            Gcur.switch_to = max(1, Gcur.chamber - 1);
+        case 'rightbracket'
+            Gcur.switch_to = min(Gcur.maxCh, Gcur.chamber + 1);
+        case 'f5'
+            % Debug auto-solve
+            Gcur.opening = true; Gcur.at_sign = false; Gcur.wrong = 0;
+            Gcur.tries = Gcur.tries + 1; Gcur.correct = Gcur.correct + 1; Gcur.score = Gcur.score + 500;
+            Gcur.msg = '[DEBUG] Auto-solved! Gate opening.'; Gcur.msg_col = [0.5 1 0.55]; Gcur.msg_t = 4;
+            try_sfx('correct'); try_sfx('gate');
+        case 'f6'
+            % Debug teleport
+            if Gcur.opening
+                Gcur.px = 0; Gcur.py = 13.5;
+            else
+                Gcur.px = 0; Gcur.py = 3.0; Gcur.at_sign = true;
+            end
+        case {'uparrow', 'w'},    Gcur.keys(1) = 1;
+        case {'downarrow', 's'},  Gcur.keys(2) = 1;
+        case {'leftarrow', 'a'},  Gcur.keys(3) = 1;
+        case {'rightarrow', 'd'}, Gcur.keys(4) = 1;
+        case {'return', 'enter'}, Gcur = submit_answer(Gcur);
+        case 'backspace'
+            if ~isempty(Gcur.input), Gcur.input(end) = []; end
+        case 'v'
+            Gcur.view = mod(Gcur.view, 4) + 1;
+        case 'f'
+            Gcur.wireframe = ~Gcur.wireframe;
+            if Gcur.wireframe
+                Gcur.msg = '[DEBUG] Wireframe Topology Inspector: ON  (Press [F] to restore)';
+            else
+                Gcur.msg = '[DEBUG] Wireframe Topology Inspector: OFF';
+            end
+            Gcur.msg_col = [0.58 0.93 1.00]; Gcur.msg_t = 3.0;
+        case 'o'
+            [recNow, savedLabel] = toggle_video_rec();
+            Gcur.recording = recNow;
+            if recNow
+                Gcur.msg = '[DEBUG] Recording MP4 showcase... Press [O] again to save.';
+                Gcur.msg_col = [1.0 0.42 0.38];
+                Gcur.msg_t = 4.0;
+            else
+                Gcur.msg = ['[DEBUG] Video saved: ' savedLabel];
+                Gcur.msg_col = [0.45 1.0 0.55];
+                Gcur.msg_t = 6.5;
+                try_sfx('correct');
+            end
+            tprev = toc(t0);
+        case 'r'
+            Gcur.puzzle = puzzle_new(Gcur.chamber); Gcur.input = ''; Gcur.wrong = 0;
+            Gcur.opening = false; Gcur.at_sign = false; Gcur.px = 0; Gcur.py = -3; Gcur.keys = [0 0 0 0];
+            fprintf('[DEBUG] New riddle | Answer = %d\n', Gcur.puzzle.answer);
+        case 'p'
+            Gcur.shot = 'debug_shot';
+        otherwise
+            if ~isempty(ch) && any(ch == '0123456789-') && numel(Gcur.input) < 6 && ~Gcur.opening && Gcur.at_sign
+                Gcur.input = [Gcur.input ch];
+            end
+    end
+    setappdata(fig, 'G', Gcur);
+end
+
+function on_release(~, ev)
+    Gcur = getappdata(fig, 'G');
+    if isempty(Gcur), return; end
+    switch ev.Key
+        case {'uparrow', 'w'},    Gcur.keys(1) = 0;
+        case {'downarrow', 's'},  Gcur.keys(2) = 0;
+        case {'leftarrow', 'a'},  Gcur.keys(3) = 0;
+        case {'rightarrow', 'd'}, Gcur.keys(4) = 0;
+    end
+    setappdata(fig, 'G', Gcur);
+end
+
+function on_close(~, ~)
+    if isRec
+        savedLabel = stop_video_rec();
+        if ishandle(fig) && ~isempty(savedLabel)
+            text(H.ax, 0.5, 0.5, ['VIDEO SAVED:  ' savedLabel], 'Color', [0.45 1.0 0.55], ...
+                'FontSize', 16, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', ...
+                'BackgroundColor', [0.02 0.02 0.03], 'EdgeColor', [0.45 1.0 0.55], ...
+                'Margin', 12, 'Interpreter', 'none');
+            drawnow;
+            pause(0.85);
+        end
+    end
+    if ishandle(fig), delete(fig); end
+end
+
+function start_video_rec()
+    if isRec, return; end
+    recDir = fullfile(here, 'recordings');
+    if ~exist(recDir, 'dir'), mkdir(recDir); end
+    stamp   = datestr(now, 'yyyymmdd_HHMMSS');
+    fname   = sprintf('MathTempleRun_Debug_%s.mp4', stamp);
+    vidPath = fullfile(recDir, fname);
+    vidRel  = fullfile('recordings', fname);
+
+    vidBuf   = cell(1, MAX_VID_FRAMES);
+    vidTimes = zeros(1, MAX_VID_FRAMES);
+    vidCount = 0;
+    vidStart = toc(t0);
+    lastVidT = -1;
+    isRec    = true;
+    fprintf('>> [DEBUG] Recording showcase video started (20 FPS RAM buffered): %s\n', vidPath);
+end
+
+function capture_video_frame(relT)
+    try
+        if ~isRec || ~ishandle(fig), return; end
+        fr = getframe(fig);
+        [h, w, ~] = size(fr.cdata);
+        if h > 800
+            fr.cdata = fr.cdata(1:2:h, 1:2:w, :);
+            [h, w, ~] = size(fr.cdata);
+        end
+        fr.cdata = fr.cdata(1:h - mod(h, 2), 1:w - mod(w, 2), :);
+
+        vidCount = vidCount + 1;
+        vidBuf{vidCount}   = fr.cdata;
+        vidTimes(vidCount) = relT;
+
+        if vidCount >= MAX_VID_FRAMES
+            stop_video_rec();
+        end
+    catch
+    end
+end
+
+function savedLabel = stop_video_rec()
+    savedLabel = '';
+    if ~isRec, return; end
+    isRec = false;
+
+    if vidCount == 0
+        vidBuf = {};
+        return;
+    end
+
+    if ishandle(fig) && isfield(H, 'msg') && ishandle(H.msg)
+        set(H.msg, 'String', 'Encoding MP4 showcase... Please wait.', ...
+            'EdgeColor', [1.0 0.85 0.48], 'Color', [1.0 0.92 0.65], 'Visible', 'on');
+        drawnow;
+    end
+
+    try
+        try
+            vObj = VideoWriter(vidPath, 'MPEG-4');
+            vObj.Quality = 95;
+        catch
+            vidPath = regexprep(vidPath, '\.mp4$', '.avi');
+            vidRel  = regexprep(vidRel,  '\.mp4$', '.avi');
+            vObj    = VideoWriter(vidPath, 'Motion JPEG AVI');
+        end
+        fpsOut = 20;
+        vObj.FrameRate = fpsOut;
+        open(vObj);
+
+        [H0, W0, ~] = size(vidBuf{1});
+        written = 0;
+        for k = 1:vidCount
+            if k < vidCount
+                tNext = vidTimes(k + 1);
+            else
+                tNext = vidTimes(k) + 1/20;
+            end
+            targetFrames = max(written + 1, round(tNext * fpsOut));
+            nRep = max(1, min(6, targetFrames - written));
+
+            frameC = vidBuf{k};
+            [fh, fw, ~] = size(frameC);
+            if fh ~= H0 || fw ~= W0
+                ri = min(fh, max(1, round(linspace(1, fh, H0))));
+                ci = min(fw, max(1, round(linspace(1, fw, W0))));
+                frameC = frameC(ri, ci, :);
+            end
+
+            for rep = 1:nRep
+                writeVideo(vObj, frameC);
+            end
+            written = written + nRep;
+        end
+        close(vObj);
+        savedLabel = vidRel;
+        fprintf('>> [DEBUG] VIDEO SAVED SUCCESSFULLY: %s\n', vidPath);
+    catch ME
+        fprintf('>> [DEBUG] Video save failed: %s\n', ME.message);
+    end
+
+    vidBuf   = {};
+    vidTimes = [];
+    vidCount = 0;
+end
+
+function [recNow, savedLabel] = toggle_video_rec()
+    savedLabel = '';
+    if ~isRec
+        start_video_rec();
+    else
+        savedLabel = stop_video_rec();
+    end
+    recNow = isRec;
+end
+
 end
 
 % ------------------------------------------------------------------------
@@ -298,88 +563,6 @@ function draw_frame(ax, S, H, G, t)
         end
     end
     hud_update(H, G);
-end
-
-% ------------------------------------------------------------------------
-function on_key(fig, ev)
-    G = getappdata(fig, 'G');
-    key = ev.Key; ch = ev.Character;
-    if G.intro
-        if strcmp(key, 'escape'), close(fig); return;
-        elseif G.chamber == 5 && any(strcmp(key, {'return', 'enter'}))
-            G.score = 0; G.tries = 0; G.correct = 0; G.failed = 0; G.time = 0;
-            G.switch_to = 1;
-        elseif G.chamber ~= 5 && any(strcmp(key, {'return', 'enter', 'space'}))
-            if G.intro_t * 48 < G.intro_len, G.intro_t = 99; else, G.intro = false; end
-        end
-        setappdata(fig, 'G', G);
-        return;
-    end
-
-    switch key
-        case 'escape', close(fig); return;
-        case 'f1',     G.switch_to = 1;
-        case 'f2',     G.switch_to = 2;
-        case 'f3',     G.switch_to = 3;
-        case 'f4',     G.switch_to = 4;
-        case 'leftbracket'
-            G.switch_to = max(1, G.chamber - 1);
-        case 'rightbracket'
-            G.switch_to = min(G.maxCh, G.chamber + 1);
-        case 'f5'
-            % Debug auto-solve
-            G.opening = true; G.at_sign = false; G.wrong = 0;
-            G.tries = G.tries + 1; G.correct = G.correct + 1; G.score = G.score + 500;
-            G.msg = '[DEBUG] Auto-solved! Gate opening.'; G.msg_col = [0.5 1 0.55]; G.msg_t = 4;
-            try_sfx('correct'); try_sfx('gate');
-        case 'f6'
-            % Debug teleport
-            if G.opening
-                G.px = 0; G.py = 13.5;
-            else
-                G.px = 0; G.py = 3.0; G.at_sign = true;
-            end
-        case {'uparrow', 'w'},    G.keys(1) = 1;
-        case {'downarrow', 's'},  G.keys(2) = 1;
-        case {'leftarrow', 'a'},  G.keys(3) = 1;
-        case {'rightarrow', 'd'}, G.keys(4) = 1;
-        case {'return', 'enter'}, G = submit_answer(G);
-        case 'backspace'
-            if ~isempty(G.input), G.input(end) = []; end
-        case 'v'
-            G.view = mod(G.view, 4) + 1;
-        case 'f'
-            G.wireframe = ~G.wireframe;
-            if G.wireframe
-                G.msg = '[DEBUG] Wireframe Topology Inspector: ON  (Press [F] to restore)';
-            else
-                G.msg = '[DEBUG] Wireframe Topology Inspector: OFF';
-            end
-            G.msg_col = [0.58 0.93 1.00]; G.msg_t = 3.0;
-        case 'r'
-            G.puzzle = puzzle_new(G.chamber); G.input = ''; G.wrong = 0;
-            G.opening = false; G.at_sign = false; G.px = 0; G.py = -3; G.keys = [0 0 0 0];
-            fprintf('[DEBUG] New riddle | Answer = %d\n', G.puzzle.answer);
-        case 'p'
-            G.shot = 'debug_shot';
-        otherwise
-            if ~isempty(ch) && any(ch == '0123456789-') && numel(G.input) < 6 && ~G.opening && G.at_sign
-                G.input = [G.input ch];
-            end
-    end
-    setappdata(fig, 'G', G);
-end
-
-% ------------------------------------------------------------------------
-function on_release(fig, ev)
-    G = getappdata(fig, 'G');
-    switch ev.Key
-        case {'uparrow', 'w'},    G.keys(1) = 0;
-        case {'downarrow', 's'},  G.keys(2) = 0;
-        case {'leftarrow', 'a'},  G.keys(3) = 0;
-        case {'rightarrow', 'd'}, G.keys(4) = 0;
-    end
-    setappdata(fig, 'G', G);
 end
 
 % ------------------------------------------------------------------------
