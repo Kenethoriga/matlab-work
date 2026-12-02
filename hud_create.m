@@ -106,8 +106,8 @@ function H = hud_create(fig)
         'Margin', 7, 'LineWidth', 1.4, 'HitTest', 'off');
     hudGrp = [hudGrp, H.msg, H.walk];
 
-    %% 7. Gilded Riddle Tablet (Left Panel — Clean Vertical Spacing)
-    x0 = 0.018; y0 = 0.094; w = 0.365; h = 0.542;
+    %% 7. Gilded Riddle Tablet (Left Panel — Clean Minimal & Fullscreen Fit)
+    x0 = 0.015; y0 = 0.092; w = 0.392; h = 0.550;
     cx = x0 + w / 2;
     P  = gobjects(1, 0);
 
@@ -120,15 +120,15 @@ function H = hud_create(fig)
         0.008, 'none', 0.0, goldD * 0.85, 0.8);
     P(end+1) = H.cardInner;
 
-    H.cHead = text(H.ax, cx, y0 + h - 0.042, '', 'Color', gold, 'FontSize', 16.0, ...
+    H.cHead = text(H.ax, cx, y0 + h - 0.040, '', 'Color', gold, 'FontSize', 15.2, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     titleGrp(end+1) = H.cHead; P(end+1) = H.cHead;
 
-    H.cChamber = text(H.ax, cx, y0 + h - 0.080, '', 'Color', gold, 'FontSize', 11.8, ...
+    H.cChamber = text(H.ax, cx, y0 + h - 0.078, '', 'Color', gold, 'FontSize', 11.2, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     hudGrp(end+1) = H.cChamber; P(end+1) = H.cChamber;
 
-    H.cWhisper = text(H.ax, cx, y0 + h - 0.116, '', 'Color', [0.94 0.88 0.76], 'FontSize', 11.4, ...
+    H.cWhisper = text(H.ax, cx, y0 + h - 0.114, '', 'Color', [0.94 0.88 0.76], 'FontSize', 9.6, ...
         'FontWeight', 'bold', 'FontAngle', 'italic', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     scrollGrp(end+1) = H.cWhisper; P(end+1) = H.cWhisper;
 
@@ -138,31 +138,31 @@ function H = hud_create(fig)
     H.cardGem = diamond(H.ax, cx, yd, 0.006, 0.010, gold, gold);
     P(end+1) = H.cardGem;
 
-    H.cA = text(H.ax, cx, y0 + 0.328, '', 'Color', [1.0 0.98 0.93], 'FontSize', 16.2, ...
+    H.cA = text(H.ax, cx, y0 + 0.334, '', 'Color', [1.0 0.98 0.93], 'FontSize', 15.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
-    H.cB = text(H.ax, cx, y0 + 0.266, '', 'Color', [0.95 0.97 1.00], 'FontSize', 16.2, ...
+    H.cB = text(H.ax, cx, y0 + 0.272, '', 'Color', [0.95 0.97 1.00], 'FontSize', 15.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     mathGrp = [mathGrp, H.cA, H.cB];
     P = [P, H.cA, H.cB];
 
-    H.cAsk = text(H.ax, cx, y0 + 0.204, '', 'Color', gold, 'FontSize', 13.0, ...
+    H.cAsk = text(H.ax, cx, y0 + 0.210, '', 'Color', gold, 'FontSize', 12.4, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     hudGrp(end+1) = H.cAsk; P(end+1) = H.cAsk;
 
-    lblEnter = text(H.ax, cx, y0 + 0.160, 'TYPE ANSWER  &  PRESS [ENTER]', ...
-        'Color', [0.88 0.93 0.98], 'FontSize', 10.0, 'FontWeight', 'bold', ...
+    lblEnter = text(H.ax, cx, y0 + 0.166, 'TYPE ANSWER  &  PRESS [ENTER]', ...
+        'Color', [0.88 0.93 0.98], 'FontSize', 9.5, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     hudGrp(end+1) = lblEnter; P(end+1) = lblEnter;
 
-    H.ansBox = grad_tablet(H.ax, x0 + 0.024, y0 + 0.068, w - 0.048, 0.070, 0.006, ...
+    H.ansBox = grad_tablet(H.ax, x0 + 0.024, y0 + 0.072, w - 0.048, 0.070, 0.006, ...
         [0.03 0.055 0.08], [0.055 0.095 0.135], 1.0, gold * 0.92, 1.8);
     P(end+1) = H.ansBox;
 
-    H.cAns = text(H.ax, cx, y0 + 0.103, '', 'Color', [1.0 0.98 0.92], 'FontSize', 19.0, ...
+    H.cAns = text(H.ax, cx, y0 + 0.107, '', 'Color', [1.0 0.98 0.92], 'FontSize', 18.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     mathGrp(end+1) = H.cAns; P(end+1) = H.cAns;
 
-    H.cHint = text(H.ax, cx, y0 + 0.034, '', 'Color', [0.98 0.84 0.50], 'FontSize', 10.5, ...
+    H.cHint = text(H.ax, cx, y0 + 0.036, '', 'Color', [0.98 0.84 0.50], 'FontSize', 9.8, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     hudGrp(end+1) = H.cHint; P(end+1) = H.cHint;
 
@@ -172,22 +172,22 @@ function H = hud_create(fig)
     diamond(H.ax, 0.015, 0.038, 0.005, 0.009, gold, goldD);
     diamond(H.ax, 0.985, 0.038, 0.005, 0.009, gold, goldD);
 
-    sep = ['  ' mid '  '];
+    sep = [' ' mid ' '];
     barStr = ['MOVE [W A S D]' sep 'ANSWER [0-9]' sep 'CONFIRM [ENTER]' sep ...
               'CAMERA [V]' sep 'NEW RIDDLE [R]' sep 'MUTE [M]' sep ...
               'SNAPSHOT [P]' sep 'VIDEO [O]' sep 'EXIT [ESC]'];
-    hBar = text(H.ax, 0.500, 0.038, barStr, 'Color', parchment, 'FontSize', 10.6, ...
+    hBar = text(H.ax, 0.500, 0.038, barStr, 'Color', parchment, 'FontSize', 9.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     hudGrp(end+1) = hBar;
 
     clickZones = {
-        0.245, 0.365, 'enter';
-        0.370, 0.455, 'v';
-        0.460, 0.575, 'r';
-        0.580, 0.655, 'm';
-        0.660, 0.760, 'p';
-        0.765, 0.845, 'o';
-        0.850, 0.935, 'escape';
+        0.280, 0.385, 'enter';
+        0.402, 0.475, 'v';
+        0.492, 0.590, 'r';
+        0.608, 0.668, 'm';
+        0.684, 0.770, 'p';
+        0.786, 0.854, 'o';
+        0.870, 0.942, 'escape';
     };
     for k = 1:size(clickZones, 1)
         x1 = clickZones{k,1}; x2 = clickZones{k,2}; cmd = clickZones{k,3};
