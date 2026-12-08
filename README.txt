@@ -13,6 +13,9 @@ HOW TO RUN (MATLAB — no toolboxes required)
    riddle, and press Enter to unseal all four gates.
 
 Optional launch modes:
+- macOS / Apple Silicon (M1/M2/M3/M4) & Rosetta 2 auto-optimized launcher
+  (disables 4x Retina MSAA lag & adapts to Rosetta/Low Power Mode at runtime):
+        Play_Mac_Optimized
 - Lightweight mode (slower PCs; coarser geometry, reduced particles):
         run_project('lite')
 - Direct chamber & Victory Epilogue testing (ch = 1, 2, 3, or 4; supports
@@ -111,8 +114,10 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
      - Wrong: warning message appears, camera shakes, a crimson screen-border
        flash triggers, and a step-by-step hint unlocks after two misses.
      - Audio: Synthesized per-chamber stereo ambient loops (bgm_play.m, also
-       supports custom chamber1..4.mp3/.wav files) plus synthesized sound
-       effects (sfx_play.m), toggleable anytime with M.
+       supports custom chamber1..4.mp3/.wav files) plus a zero-lag polyphonic
+       audioplayer SFX bank (sfx_play.m) with stride-synced footsteps, victory
+       arpeggios, gate bolt/rumble mechanics, and chamber transition sweeps,
+       toggleable anytime with M.
 
 6. Cameras, Wireframe Inspector & Built-In Video Capture (view_set.m,
    run_project.m, run_debug.m)
@@ -142,7 +147,8 @@ the parchment scroll, and saves your high score to highscore.mat:
 
 USER INTERFACE & SCORING (hud_create.m, hud_update.m)
 --------------------------------------------------------------------------------
-Carved-gold & dark-stone temple HUD with dynamic per-chamber color themes:
+Carved-gold & dark-stone temple HUD with a translucent Liquid-Glass riddle
+panel and dynamic per-chamber color themes:
 - Gold corner brackets, top/bottom trim bars, and 3-layer chiseled bevel
   headers with drop shadows.
 - High-legibility wide bold typography stack (Palatino Linotype titles, Georgia
@@ -158,8 +164,10 @@ Carved-gold & dark-stone temple HUD with dynamic per-chamber color themes:
     Total:                        2,000 Glory  (minimum total:     400)
 - Four Roman-numeral diamond seals (I–IV); the active seal pulses gold and
   turns emerald green when broken.
-- Gradient stone-tablet riddle card on the left with thick, high-contrast
-  equations and a gold-trimmed answer input slot.
+- Liquid-Glass riddle card on the left featuring a 62%-opacity smoked
+  sapphire-obsidian gradient, curved specular reflection sheen, frosted
+  Fresnel rim, drop-shadowed Consolas equations, and a recessed crystal-trimmed
+  answer input slot for crisp legibility over bright 3D scenes.
 - Clickable bottom control bar separated by dotchar.m (falls back to '*' in
   Octave).
 
@@ -173,6 +181,10 @@ PERFORMANCE OPTIMIZATION
 - Event-cached wireframe toggling (apply_wireframe_mode) and cached HUD
   updates (hud_update.m) only touch graphics handles when state changes,
   incurring zero per-frame overhead during normal gameplay.
+- macOS / Apple Silicon (M2-Series) Runtime Optimization (Play_Mac_Optimized.m):
+  Automatically detects macOS (ismac), Apple Silicon/M2 hardware, Rosetta 2
+  (maci64), and battery Low Power Mode at runtime to disable 4x Retina MSAA
+  and 3D floor alpha-sorting without modifying project files.
 - Lock-free keyboard input handling and zero-lag RAM-buffered video capture:
   pressing [O] buffers frames in memory at 20 FPS with no disk/H.264 stalls
   during gameplay, then encodes a 95% quality MP4 with 1:1 real-time frame
@@ -181,6 +193,8 @@ PERFORMANCE OPTIMIZATION
 PROJECT FILES
 --------------------------------------------------------------------------------
   Play_Game.m                 One-click launcher script for MATLAB's Run button
+  Play_Mac_Optimized.m        macOS / Apple Silicon (M2) & Rosetta 2 runtime
+                              optimizer and launcher (leaves project files intact)
   run_project.m               Main entry point (game loop, transitions, video)
   run_debug.m                 Direct chamber launcher (1–4), Victory Epilogue &
                               debug MP4 recording
@@ -191,10 +205,10 @@ PROJECT FILES
   build_explorer.m            Articulated explorer character (Amani) & shadow
   update_scene.m              Per-frame animation, reactive rune & gate hierarchy
   view_set.m                  4 camera modes (follow, top/side ortho & 360° orbit)
-  hud_create.m / hud_update.m Carved-gold temple HUD & high-legibility cards
+  hud_create.m / hud_update.m Carved-gold temple HUD & Liquid-Glass riddle cards
   puzzle_new.m                Randomized math riddle generator (Chambers I–IV)
   bgm_play.m                  Synthesized per-chamber ambient background music
-  sfx_play.m                  Synthesized audio feedback & transition cues
+  sfx_play.m                  Polyphonic audioplayer SFX (footsteps, gate, chimes)
   bake_color.m, rock_noise.m  Procedural cave geometry & warm/cool lighting
   mtx_*.m                     Custom 4x4 homogeneous transform matrices
   prim_*.m                    3D primitives (box, cylinder, sphere, capsule,
