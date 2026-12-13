@@ -4,6 +4,7 @@ function C = bake_color(P, base, TP, amb)
 %   base : 1 x 3 base RGB color
 %   TP   : K x 3 torch flame positions
 %   amb  : scalar ambient intensity
+%   Author(s): Ahmed Hussein
 
     n = size(P, 1);
     I = zeros(n, 1);

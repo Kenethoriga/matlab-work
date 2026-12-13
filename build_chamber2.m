@@ -1,6 +1,7 @@
 function S = build_chamber2(ax, lite)
 % BUILD_CHAMBER2  Chamber II: The Inferno (Volcanic Canyon, Molten Chasm,
 %                 Sculpted Volcanoes, Baked Vertex Shading & High FPS).
+%   Author(s): Ahmed Hussein
 
     if nargin < 2, lite = false; end
     S.lite = lite;

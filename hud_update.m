@@ -1,6 +1,7 @@
 function hud_update(H, G)
 % HUD_UPDATE  Zero-overhead cached HUD refresh with bold classic typography,
 %             victory ranks, wrong-answer flash & live recording timer.
+%   Author(s): Ahmed Hussein
 
     persistent cache
 
