@@ -1,20 +1,37 @@
 function hud_update(H, G)
 % HUD_UPDATE  Zero-overhead cached HUD refresh with bold classic typography,
 %             victory ranks, wrong-answer flash & live recording timer.
+%
+%   Updates all 2D heads-up display (HUD) elements overlaid on the 3D scene
+%   only when their underlying values change, preventing unnecessary graphics
+%   redraws and keeping frame rates high.
+%
+%   Inputs:
+%     H - Struct of graphics handles created by hud_create.m (text labels,
+%         panels, chamber progress pips, intro/victory overlay & badges)
+%     G - Master game state struct containing current chamber, puzzle data,
+%         score ("Glory"), attempts, timer, camera mode, input & flags
+%
 %   Author(s): Ahmed Hussein
+%   Project:   Amani: 3D Chamber Adventure
+%   Date:      December 2026
 
+    % Cache previous UI strings/states so set() is only called when values change
     persistent cache
 
+    % Unpack core puzzle and player state flags
     P      = G.puzzle;
     solved = G.opening;
     atsign = G.at_sign && ~solved;
     gold   = [1.00 0.85 0.48];
 
+    % Determine active chamber index (1..4, or 5 for final victory screen)
     ch = 1;
     if isfield(G, 'chamber'), ch = G.chamber; end
     rn  = {'I', 'II', 'III', 'IV'};
     mid = dotchar();
 
+    % Initialize or reset cache if the axes handle changed (e.g., on restart)
     if isempty(cache) || ~isequal(cache.ax, H.ax)
         cache = struct('ax', H.ax, 'ch', -1, 'introVis', '', 'cardVis', '', ...
             'sub', '', 'quest', '', 'score', '', 'stats', '', 'view', '', ...
@@ -22,6 +39,7 @@ function hud_update(H, G)
             'ans', '', 'hint', '', 'head', '', 'flashVis', 'off', 'recStr', '');
     end
 
+    % Theme accent colour palette matched to each chamber's atmosphere
     accents = {
         [0.99 0.85 0.48],  % I:   Imperial Gold
         [1.00 0.52 0.22],  % II:  Molten Ember
@@ -31,6 +49,7 @@ function hud_update(H, G)
     };
     accent = accents{min(ch, 5)};
 
+    % Apply chamber-specific accent colour to HUD borders and highlights once per room
     if cache.ch ~= ch
         cache.ch = ch;
         set(H.topLine1,    'Color',     accent);
@@ -42,6 +61,7 @@ function hud_update(H, G)
     end
 
     %% 0. Live Recording Badge & Wrong-Answer Crimson Screen Flash
+    % Format elapsed MM:SS timer when MP4 video recording is active
     isRec = isfield(G, 'recording') && G.recording;
     if isRec
         rt = 0;
@@ -59,6 +79,7 @@ function hud_update(H, G)
         end
     end
 
+    % Fade out the red border flash smoothly after an incorrect answer
     if isfield(G, 'shake_t') && G.shake_t > 0.01
         if ~strcmp(cache.flashVis, 'on')
             cache.flashVis = 'on';
@@ -71,6 +92,7 @@ function hud_update(H, G)
     end
 
     %% 1. Story Opening Screen & Victory Epilogue
+    % Toggle full-screen story card visibility when entering a chamber or winning
     vis = onoff(G.intro);
     if ~strcmp(cache.introVis, vis)
         cache.introVis = vis;
@@ -78,6 +100,7 @@ function hud_update(H, G)
     end
 
     if G.intro
+        % Select story text, title, subtitle, and prompt for the current stage
         if ch >= 5 && isfield(H, 'storyTextWin')
             nl = char(10);
             rk = 'TEMPLE SEEKER';
@@ -119,6 +142,7 @@ function hud_update(H, G)
             doneHint = 'PRESS  [ENTER]  OR  [W]  TO  BEGIN  YOUR  JOURNEY';
         end
 
+        % Update story headers and scale font size to match current window height
         if cache.introCh ~= ch
             cache.introCh = ch;
             cache.introN  = -1;
@@ -138,6 +162,7 @@ function hud_update(H, G)
             end
         end
 
+        % Reveal chapter intro text progressively like a typewriter (38 chars/sec)
         if ch >= 5
             n = numel(txt);
         else
@@ -156,6 +181,7 @@ function hud_update(H, G)
     end
 
     %% 2. Top Bar & Chamber Seals
+    % Update current objective prompt based on player proximity and gate state
     if solved
         quest = 'Quest: Pass through the open gate';
     elseif atsign
@@ -174,6 +200,7 @@ function hud_update(H, G)
         set([H.quest, H.questSh], 'String', quest);
     end
 
+    % Refresh Glory score, attempts counter, elapsed timer, and active camera label
     scStr = sprintf('GLORY %d', G.score);
     if ~strcmp(cache.score, scStr)
         cache.score = scStr;
@@ -197,6 +224,7 @@ function hud_update(H, G)
         set(H.view, 'String', cache.view);
     end
 
+    % Colour the 4 chamber seal indicators: green = cleared, pulsing gold = active, dim = locked
     for k = 1:4
         if k < ch || (k == ch && solved)
             set(H.pip(k), 'FaceColor', [0.42 0.92 0.52]);
@@ -209,6 +237,7 @@ function hud_update(H, G)
     end
 
     %% 3. Question & Bold Math Dialogue Box
+    % Show the riddle card only when Amani stands near the chamber sign
     cvis = onoff(atsign);
     if ~strcmp(cache.cardVis, cvis)
         cache.cardVis = cvis;
@@ -218,6 +247,7 @@ function hud_update(H, G)
         topic = 'Vectors'; if isfield(P, 'topic'), topic = P.topic; end
         pref  = 'A . B =  '; if isfield(P, 'prefix'), pref = P.prefix; end
 
+        % Populate riddle lines when entering a new puzzle
         cardKey = [P.place '|' P.line1 '|' P.line2];
         if ~strcmp(cache.head, cardKey)
             cache.head = cardKey;
@@ -229,6 +259,7 @@ function hud_update(H, G)
             set(H.cAsk,     'String', P.ask, 'Color', accent);
         end
 
+        % Render typed player answer with a blinking text cursor
         cur = '|'; if mod(floor(G.frame / 18), 2) == 1, cur = ' '; end
         ansStr = [pref G.input cur];
         if ~strcmp(cache.ans, ansStr)
@@ -236,6 +267,7 @@ function hud_update(H, G)
             set(H.cAns, 'String', ansStr);
         end
 
+        % Reveal the puzzle hint automatically after 2 incorrect attempts
         if G.wrong >= 2
             hintKey = P.hint;
         else
@@ -257,6 +289,7 @@ function hud_update(H, G)
     end
 
     %% 4. Prompts & Banners
+    % Show walking prompt while exploring, and gate-unlocked banner while gate opens
     wvis = onoff(~solved && ~atsign);
     if ~strcmp(cache.walkVis, wvis)
         cache.walkVis = wvis;
@@ -269,6 +302,7 @@ function hud_update(H, G)
         set([H.banner, H.bannerBevel, H.bannerShadow], 'Visible', bvis);
     end
 
+    % Display temporary feedback toast messages (e.g., wrong-answer alerts)
     if ~strcmp(cache.msg, G.msg)
         cache.msg = G.msg;
         if isempty(G.msg)
@@ -281,5 +315,6 @@ function hud_update(H, G)
 end
 
 function s = onoff(tf)
+% ONOFF  Convert a logical true/false flag into MATLAB's 'on'/'off' property string.
     if tf, s = 'on'; else, s = 'off'; end
 end

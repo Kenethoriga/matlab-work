@@ -1,18 +1,39 @@
 function P = puzzle_new(chamber)
-% PUZZLE_NEW  Generate a randomized math riddle for:
-%             Chamber I   (Vectors)
-%             Chamber II  (2x2 Determinants)
-%             Chamber III (The Void: det = 0)
-%             Chamber IV  (Crystal Caverns: Linear Equations)
+% PUZZLE_NEW  Generate a randomized math riddle for each temple chamber:
+%               Chamber I   (3D Vector Dot Products)
+%               Chamber II  (2x2 Matrix Determinants)
+%               Chamber III (The Void: Matrix Singularity, det = 0)
+%               Chamber IV  (Crystal Caverns: Linear Equations)
+%
+%   Builds a fresh puzzle struct with clean integer solutions, on-screen
+%   display strings, answer prefix formatting, and a step-by-step hint
+%   revealed automatically after two incorrect attempts.
+%
+%   Input:
+%     chamber - Active chamber index (1..4; defaults to 1 if omitted)
+%
+%   Output:
+%     P       - Puzzle struct containing display text (title, place, topic,
+%               whisper, line1, line2, ask, prefix), numeric solution
+%               (ans / answer), and step-by-step clue (hint)
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
+
+    % Default to Chamber I if no chamber number is passed
     if nargin < 1, chamber = 1; end
 
     if chamber == 4
-        % Linear equations with x on both sides (e.g., 5x - 6 = 2x + 15)
+        %% Chamber IV: Crystal Caverns (Linear Equations with x on Both Sides)
+        % Pick a clean integer target solution x and coefficients so (a - c) > 0
         x       = randi([2, 12]);
         c       = randi([1, 4]);
         a       = c + randi([2, 5]);
         diffVal = (a - c) * x;
 
+        % Randomly choose one of three sign variations (e.g., 5x - 6 = 2x + 15)
         form = randi(3);
         if form == 1
             % Form: a*x - b = c*x + d
@@ -37,6 +58,7 @@ function P = puzzle_new(chamber)
                 a, c, b, d, a - c, b - d);
         end
 
+        % Populate riddle display fields and solution for Chamber IV
         P.title   = 'CHAMBER IV: CRYSTAL CAVERNS';
         P.place   = 'The Crystal Sanctum';
         P.topic   = 'Linear Equations';
@@ -49,13 +71,15 @@ function P = puzzle_new(chamber)
         P.answer  = x;
 
     elseif chamber == 3
-        % Medium mental-math Void puzzle: find x so det(M) = 0 (always a clean integer)
+        %% Chamber III: The Void (Matrix Singularity, det(M) = 0)
+        % Choose proportional entries b = a*k so x = c*k is always an exact integer
         k = randi([2, 4]);
         a = randi([2, 5]);
         b = a * k;
         c = randi([2, 5]);
         ansVal = c * k;
 
+        % Populate riddle display fields and solution for Chamber III
         P.title   = 'CHAMBER III: THE VOID';
         P.place   = 'The Astral Gate';
         P.topic   = 'Singularity (det = 0)';
@@ -69,11 +93,15 @@ function P = puzzle_new(chamber)
         P.hint    = sprintf('Hint: %d*x = %d*%d, so x = %d / %d', a, b, c, b * c, a);
 
     elseif chamber == 2
+        %% Chamber II: The Inferno (2x2 Matrix Determinants)
+        % Sample random integers in [-6, 6] and ensure the determinant is non-zero
         a = randi([-6, 6]); b = randi([-6, 6]);
         c = randi([-6, 6]); d = randi([-6, 6]);
         while (a*d - b*c) == 0
             a = randi([-6, 6]); d = randi([-6, 6]);
         end
+
+        % Populate riddle display fields and solution for Chamber II
         P.title   = 'CHAMBER II: DETERMINANTS';
         P.place   = 'The Inferno Gate';
         P.topic   = '2x2 Determinants';
@@ -87,8 +115,12 @@ function P = puzzle_new(chamber)
         P.hint    = sprintf('Hint: det(M) = (%d*%d) - (%d*%d)', a, d, b, c);
 
     else
+        %% Chamber I: The Ancient Temple (3D Vector Dot Products)
+        % Generate two random 3D integer vectors A and B and compute A . B
         A = randi([-6, 6], 1, 3);
         B = randi([-6, 6], 1, 3);
+
+        % Populate riddle display fields and solution for Chamber I
         P.title   = 'CHAMBER I: VECTORS';
         P.place   = 'The Gate of Direction';
         P.topic   = 'Vectors';

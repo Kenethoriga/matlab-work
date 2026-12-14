@@ -1,23 +1,46 @@
 function S = build_chamber2(ax, lite)
-% BUILD_CHAMBER2  Chamber II: The Inferno (Volcanic Canyon, Molten Chasm,
+% BUILD_CHAMBER2  Build Chamber II: The Inferno (Volcanic Canyon, Molten Chasm,
 %                 Sculpted Volcanoes, Baked Vertex Shading & High FPS).
-%   Author(s): Ahmed Hussein
+%
+%   Constructs the volcanic rift environment featuring a fiery horizon sky dome,
+%   a molten magma chasm with winding lava rivers, jagged obsidian canyon cliffs,
+%   five sculpted volcanoes with active lava streams and an erupting hero caldera,
+%   a stepped obsidian causeway with six ornate iron-and-bronze fire braziers,
+%   the Gothic Inferno exit gate with pre-baked 3D vertex shading, the floating
+%   lava crystal, and drifting golden embers.
+%
+%   Inputs:
+%     ax   - Target MATLAB 3D axes handle where Chamber II is rendered
+%     lite - Logical flag; true uses coarser terrain/cliff grids for faster rendering
+%
+%   Output:
+%     S    - Scene state struct containing graphics handles and rest-pose
+%            vertices (V0) for all animated props, eruption jet, flames,
+%            gate leaves & Amani
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
 
+    % Default to full visual detail when lite argument is omitted
     if nargin < 2, lite = false; end
     S.lite = lite;
 
+    % Configure 3D world bounds, true 1:1:1 aspect ratio, and dark crimson background
     set(ax, 'XLim', [-18 18], 'YLim', [-15 34], 'ZLim', [-2 18], ...
         'DataAspectRatio', [1 1 1], 'Projection', 'perspective', ...
         'Color', [0.10 0.015 0.015], 'Visible', 'off', ...
         'SortMethod', 'depth', 'Clipping', 'off');
     hold(ax, 'on');
 
+    % Six brazier torch positions flanking the obsidian causeway
     TP = [-2.25  1.0 2.50;  2.25  1.0 2.50;
           -2.25  6.0 2.50;  2.25  6.0 2.50;
           -2.25 14.0 2.50;  2.25 14.0 2.50];
     S.TP = TP;
 
-    % Cohesive Obsidian, Bronze, Gold & Molten Magma Palette
+    % Cohesive Obsidian, Bronze, Gold & Molten Magma Palette (RGB values in [0, 1])
     basaltDk  = [0.10 0.032 0.038];
     volcRock  = [0.19 0.052 0.052];
     obsidian  = [0.09 0.068 0.082];
@@ -31,6 +54,7 @@ function S = build_chamber2(ax, lite)
     lavaGold  = [1.00 0.860 0.260];
 
     %% 1. Atmospheric Fiery Horizon Sky Dome (10x6 Grid)
+    % Curved distant backdrop shaded with a warm orange horizon and caldera glow
     [sx, sz] = meshgrid(linspace(-30, 30, 10), linspace(-2, 20, 6));
     sy = 31.0 - 0.012 * (sx.^2);
     tZ = max(0, min(1, (sz + 2) / 22));
@@ -46,6 +70,7 @@ function S = build_chamber2(ax, lite)
     S.ceil = S.sky;
 
     %% 2. Detailed Molten Lava Chasm & Volcanic Crust Floor
+    % Sculpt undulating volcanic banks flanking a winding molten magma river
     step = 1.5 + 0.7 * lite;
     [Xf, Yf] = meshgrid(-22:step:22, -15:step:29);
     absX = abs(Xf);
@@ -54,7 +79,7 @@ function S = build_chamber2(ax, lite)
     ridge = 0.38 * sin(Xf * 0.65 + Yf * 0.42) + 0.22 * cos(Xf * 1.1 - Yf * 0.55);
     Zf    = -1.35 + 1.65 * (bankT.^1.25) + 0.28 * max(0, absX - 8.0) + ridge .* bankT;
 
-    % Winding main magma river under the bridge + flanking lava streams
+    % Winding main magma river under the bridge + flanking lava streams & glowing veins
     meander   = 1.45 * sin(Yf * 0.26);
     mainRiver = exp(-(((Xf - meander) / 3.4).^2));
     sideL     = exp(-(((Xf - (-7.2 + 1.3 * sin(Yf * 0.32))) / 1.75).^2));
@@ -72,6 +97,7 @@ function S = build_chamber2(ax, lite)
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
     %% 3. Jagged Obsidian Canyon Cliffs (Encloses Left & Right Flanks)
+    % Build steep craggy cliff walls on both sides lit from below by molten lava bounce
     nyW = 14 - 4 * lite;
     nzW = 7  - 2 * lite;
     [Yw, Zw] = meshgrid(linspace(-14, 27, nyW), linspace(-1.2, 11.5, nzW));
@@ -94,6 +120,7 @@ function S = build_chamber2(ax, lite)
     end
 
     %% 4. Sculpted Volcanoes & Gothic Foreground Archway (Baked 3D Shading)
+    % Combine five volcanoes and the entrance arch into one static mesh with baked lighting
     Bg = empty_mesh();
 
     % [x, y, baseRadius, height, isCenterHero]
@@ -163,10 +190,12 @@ function S = build_chamber2(ax, lite)
     Bg = add_box(Bg, [ 0.00 ay 7.02],        [1.15 0.86 0.78], obsidian);
     Bg = add_box(Bg, [ 0.00 ay - 0.44 7.02], [0.38 0.08 0.38], lavaGold);
 
+    % Pre-bake directional lighting and warm lava underglow into vertex RGBs
     Bg = shade_mesh(Bg, [0.15 0.85 0.55], 1.0);
     S.citadel = mesh_patch(ax, Bg, 'none', 0.0);
 
     %% 4b. Volcano Eruption Jet & Lava Bombs
+    % Create pulsing lava plume and 10 ballistic magma sparks above the hero caldera
     vy = volcanoes(1, 2);
     S.erupt.origin = [0, vy, 8.85];
     [Vj, Fj] = prim_revolve([0 0; 1.15 0; 0.88 2.0; 0.46 3.5; 0 4.2], 5);
@@ -185,6 +214,7 @@ function S = build_chamber2(ax, lite)
     S.erupt.bombs = plot3(ax, zeros(1, nb), vy * ones(1, nb), 8.9 * ones(1, nb), ...
         '.', 'MarkerSize', 9, 'Color', lavaGold);
 
+    % Hidden placeholder handles maintained for update_scene compatibility
     S.erupt.light   = light('Parent', ax, 'Position', [0 vy 11], 'Style', 'local', 'Visible', 'off');
     [Vs, Fs]        = prim_sphere(0.1, 4);
     S.erupt.smokeV0 = Vs;
@@ -195,7 +225,7 @@ function S = build_chamber2(ax, lite)
 
     %% 5. Stepped Obsidian Causeway & Detailed Iron Braziers (Baked 3D Shading)
     St = empty_mesh();
-    % Main bridge slab + bevel trim + glowing central magma rune strip
+    % Main bridge slab + gold bevel trim + glowing central magma rune strip
     St = add_box(St, [0 5.0 -0.14],    [3.92 27.5 0.24], basaltDk);
     St = add_box(St, [0 5.0  0.01],    [3.56 27.5 0.08], obsidian);
     St = add_box(St, [0 5.0  0.055],   [2.90 27.5 0.02], basaltMd);
@@ -229,6 +259,7 @@ function S = build_chamber2(ax, lite)
     S.statics = mesh_patch(ax, St, 'none', 0.0);
 
     %% 6. 4-Sided Low-Poly Brazier Flames
+    % Batch all 6 animated flames into one patch with crimson-to-gold vertex gradient
     [Vflame, Fflame] = prim_revolve([0 -0.06; 0.20 0.06; 0.13 0.30; 0 0.56], 4);
     t = (Vflame(:, 3) - min(Vflame(:, 3))) / max(1e-6, max(Vflame(:, 3)) - min(Vflame(:, 3)));
     Cflame = crimson .* (1 - t) + lavaGold .* t;
@@ -245,17 +276,20 @@ function S = build_chamber2(ax, lite)
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
     %% 7. Minimal Lights (2 Total -> Fast Amani Lighting)
+    % Because environment meshes use pre-baked vertex shading, only 2 lights are needed
     light('Parent', ax, 'Position', [0 -6 10], 'Style', 'infinite', 'Color', [0.72 0.66 0.74]);
     S.torchLights  = light('Parent', ax, 'Position', [0 4 4], 'Style', 'local', 'Visible', 'off');
     S.gateLight    = light('Parent', ax, 'Position', [0 13.5 2.6], 'Style', 'local', 'Color', [0 0 0]);
     S.crystalLight = S.torchLights;
 
     %% 8. Glowing Portal & Carved Gothic Inferno Gate (Baked 3D Shading)
+    % Glowing golden destination sphere behind the gate at Y = 19.0
     [V, F] = prim_sphere(0.95, 6);
     S.portal = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0, 19.0, 2.3), V), ...
         'Faces', F, 'FaceColor', lavaGold, 'EdgeColor', 'none', ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Obsidian gate jambs, horned pillar caps, lintel beam, and keystone block
     Fr = empty_mesh();
     for sd = [-1 1]
         Fr = add_box(Fr, [sd*3.02 0 0.25],     [1.24 1.32 0.50], basaltDk);
@@ -276,13 +310,14 @@ function S = build_chamber2(ax, lite)
     S.gate.frame.h  = mesh_patch(ax, struct('V', mtx_apply(mtx_translate(0,10,0), Fr.V), ...
         'F', Fr.F, 'C', Fr.C), 'none', 0.0);
 
-    % Crucible Sunburst Medallion
+    % Crucible Sunburst Medallion mounted on the lintel keystone
     [V, F] = prim_cylinder(0.44, 0.10, 12);
     V = mtx_apply(mtx_translate(0, -0.72, 5.38) * mtx_rotx(pi/2), V);
     S.rune = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0,10,0), V), 'Faces', F, ...
         'FaceColor', lavaHot, 'EdgeColor', lavaGold, 'LineWidth', 1.4, ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Left and right hinged iron gate leaves and sliding gold locking bolts
     for side = {'L', 'R'}
         sd = 1; if side{1} == 'L', sd = -1; end
         Lf = empty_mesh();
@@ -305,18 +340,22 @@ function S = build_chamber2(ax, lite)
     end
 
     %% 9. Hidden Panel Compatibility, Floating Crystal, Explorer & Embers
+    % Hidden text handles maintained for uniform draw_frame compatibility
     S.panelText = gobjects(1, 4);
     for k = 1:4
         S.panelText(k) = text(ax, 2.55, 4.28, 2.70, '', 'Visible', 'off');
     end
 
+    % Spinning molten crystal hovering above the riddle sign area
     [V, F] = prim_crystal(0.45, 0.45, 0.88);
     S.crystal.V0 = V;
     S.crystal.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', lavaHot, ...
         'EdgeColor', lavaGold, 'LineWidth', 1.2, 'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Build the articulated hero explorer Amani
     S = build_explorer(ax, S);
 
+    % 14 rising golden embers animated by update_scene.m
     ne = 14;
     S.ember.x0 = -7 + 14 * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 28 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);
@@ -324,30 +363,36 @@ function S = build_chamber2(ax, lite)
     S.ember.ph = 6.28    * mod(sin((1:ne) * 4.1414)  * 43758.5453, 1);
     S.ember.h  = plot3(ax, S.ember.x0, S.ember.y0, S.ember.z0, '.', 'Color', lavaGold, 'MarkerSize', 7.5);
 
+    % Hidden halo handle maintained for uniform scene struct layout across chambers
     [V, F] = prim_sphere(0.1, 4);
     S.halo.V0 = V; S.halo.nv = size(V, 1);
     S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, 'Visible', 'off');
 end
 
+%% Local Mesh Helpers
 function M = empty_mesh()
+% EMPTY_MESH  Return an empty mesh struct ready for mesh_add calls.
     M = struct('V', [], 'F', [], 'C', []);
 end
 
 function M = add_box(M, c, sz, col)
+% ADD_BOX  Create a box of size sz=[dx dy dz], translate to center c, and append to M.
     [V, F] = prim_box(sz(1), sz(2), sz(3));
     M = mesh_add(M, V, F, col, mtx_translate(c(1), c(2), c(3)));
 end
 
 function M = shade_mesh(M, lightDir, lavaStrength)
-% Pre-bake 3D directional highlights & molten lava underglow into vertex RGB
+% SHADE_MESH  Pre-bake 3D directional highlights & molten lava underglow into vertex RGB.
     if isempty(M.V) || size(M.C, 1) ~= size(M.V, 1), return; end
 
+    % Compute face normals from the first three vertices of each polygon
     v1 = M.V(M.F(:,1), :);
     v2 = M.V(M.F(:,2), :);
     v3 = M.V(M.F(:,3), :);
     fn = cross(v2 - v1, v3 - v1, 2);
     fn = fn ./ (sqrt(sum(fn.^2, 2)) + 1e-8);
 
+    % Average connected face normals onto each vertex
     nv = size(M.V, 1);
     vn = zeros(nv, 3);
     for c = 1:size(M.F, 2)
@@ -358,11 +403,13 @@ function M = shade_mesh(M, lightDir, lavaStrength)
     end
     vn = vn ./ (sqrt(sum(vn.^2, 2)) + 1e-8);
 
+    % Combine directional key light with soft overhead ambient fill
     ld = lightDir(:) / (norm(lightDir) + 1e-8);
     diff    = max(0, vn * ld);
     topFill = 0.5 + 0.5 * vn(:,3);
     shade   = 0.52 + 0.48 * diff + 0.14 * topFill;
 
+    % Add warm orange-red bounce light on downward-facing surfaces close to the lava
     nearLava = exp(-max(0, M.V(:,3)) / 3.4);
     under    = max(0, 0.35 - 0.65 * vn(:,3)) .* nearLava;
 

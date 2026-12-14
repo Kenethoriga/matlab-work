@@ -1,6 +1,26 @@
 function sfx_play(kind)
-% SFX_PLAY  Procedural sound effects using base MATLAB only (no audio files).
+% SFX_PLAY  Generate and play procedural sound effects using base MATLAB only
+%           (no external WAV/MP3 audio files required).
+%
+%   Synthesizes short audio cues on the fly at 16 kHz for puzzle feedback,
+%   heavy stone gate movement, chamber portal transitions, and explorer
+%   footsteps, safely skipping playback if no audio hardware is present.
+%
+%   Input:
+%     kind - Sound effect name string:
+%              'correct'    - Rising golden temple chime on right answer
+%              'wrong'      - Low stone thud on incorrect answer
+%              'gate'       - Deep grinding stone rumble as exit gate opens
+%              'transition' - Rising portal shimmer between chambers
+%              'step'       - Subtle footstep tap synced to Amani's stride
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
+
     try
+        % Standard 16 kHz audio sample rate
         Fs = 16000;
         switch kind
             case 'correct'
@@ -38,6 +58,8 @@ function sfx_play(kind)
             otherwise
                 return;
         end
+
+        % Clamp waveform amplitude to [-0.95, 0.95] to prevent clipping and play
         sound(max(-0.95, min(0.95, y)), Fs);
     catch
         % Silently skip if no audio device is available

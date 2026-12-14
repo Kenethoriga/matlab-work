@@ -1,22 +1,44 @@
 function S = build_chamber4(ax, lite)
-% BUILD_CHAMBER4  Chamber IV: Crystal Caverns (Enhanced Glacial Cavern).
-%                 Luminous ice-blue mist, glacial light beams, waterfall & river,
-%                 multi-shard cyan/sapphire crystal clusters, mossy slopes & golden spores.
+% BUILD_CHAMBER4  Build Chamber IV: Crystal Caverns (The Hidden Vault).
+%
+%   Constructs the luminous glacial cavern environment featuring an ice-blue
+%   mist backdrop, sculpted mossy-teal floor with a winding glacial river,
+%   stone temple columns, hanging crystal vines, cascading waterfall,
+%   multi-shard cyan and sapphire crystal clusters, golden-amber brazier
+%   flames, the Crystal Sanctum exit gate, the floating Crystal of Zero,
+%   and drifting firefly spores.
+%
+%   Inputs:
+%     ax   - Target MATLAB 3D axes handle where Chamber IV is rendered
+%     lite - Logical flag; true uses coarser terrain grid for faster rendering
+%
+%   Output:
+%     S    - Scene state struct containing graphics handles and rest-pose
+%            vertices (V0) for all animated props, flames, gate leaves & Amani
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
 
+    % Default to full visual detail when lite argument is omitted
     if nargin < 2, lite = false; end
     S.lite = lite;
 
+    % Configure 3D world bounds, true 1:1:1 aspect ratio, and deep glacial background
     set(ax, 'XLim', [-18 18], 'YLim', [-14 34], 'ZLim', [-2 18], ...
         'DataAspectRatio', [1 1 1], 'Projection', 'perspective', ...
         'Color', [0.02 0.06 0.11], 'Visible', 'off', ...
         'SortMethod', 'depth', 'Clipping', 'off');
     hold(ax, 'on');
 
+    % Six brazier torch coordinates flanking the mossy stone walkway
     TP = [-2.25  1.0 2.50;  2.25  1.0 2.50;
           -2.25  6.0 2.50;  2.25  6.0 2.50;
           -2.25 14.0 2.50;  2.25 14.0 2.50];
     S.TP = TP;
 
+    % Glacial cavern colour palette (RGB values in [0, 1])
     deepTeal    = [0.04 0.11 0.17];
     mossGreen   = [0.09 0.27 0.23];
     templeStone = [0.11 0.18 0.24];
@@ -27,6 +49,7 @@ function S = build_chamber4(ax, lite)
     amberOrb    = [1.00 0.78 0.20];
 
     %% 1. Luminous Ice-Blue Cavern Mist Backdrop
+    % Curved far cavern wall shaded with a glowing radial mist core
     [sx, sz] = meshgrid(linspace(-28, 28, 16), linspace(-2, 19, 10));
     sy = 27.5 - 0.014 * (sx.^2);
     mistCore = exp(-(((sx + 3.5) / 13.5).^2 + ((sz - 6.5) / 7.5).^2));
@@ -39,11 +62,13 @@ function S = build_chamber4(ax, lite)
     S.sky = surf(ax, sx, sy, sz, Csky, 'FaceColor', 'interp', ...
         'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Register backdrop handle for view_set visibility toggling
     S.ceil  = S.sky;
     S.wallL = gobjects(0);
     S.wallR = gobjects(0);
 
     %% 2. Sculpted Mossy-Teal Floor & Winding Glacial River Under Bridge
+    % Build undulating cavern terrain carved by a glowing cyan river channel
     step = 1.6 + 0.5 * lite;
     [Xf, Yf] = meshgrid(-22:step:22, -12:step:26);
     sideDist = max(0, abs(Xf) - 2.0);
@@ -55,6 +80,7 @@ function S = build_chamber4(ax, lite)
     Zf = -0.32 + 0.22 * (sideDist.^1.18) + hills .* min(1, sideDist / 2.2) - 0.28 * river;
     Zf(abs(Xf) < 2.05) = -0.32 - 0.16 * river(abs(Xf) < 2.05);
 
+    % Blend moss green near the entrance into icy blue deeper in the cavern
     depthT = max(0, min(1, (Yf + 10) / 34));
     mossW  = (1 - depthT) .* min(1, sideDist / 3.5) .* (1 - river);
     iceW   = depthT .* (1 - river);
@@ -68,8 +94,10 @@ function S = build_chamber4(ax, lite)
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
     %% 3. Temple Columns, Glacial Waterfall, Light Shafts, Crystals & Spores
+    % Combine all static cavern architecture into a single merged mesh for fast rendering
     Cav = empty_mesh();
 
+    % Four massive stone temple columns with glowing cyan inlay strips and overhead lintel
     pillars = [-9.5, 4.0, 1.35, 16.0;
                 7.2, 7.5, 1.25, 15.5;
                -8.5, 15.5, 1.20, 15.0;
@@ -85,6 +113,7 @@ function S = build_chamber4(ax, lite)
     Cav = add_box(Cav, [0, 6.5, 14.6], [24.0, 2.2, 1.6], deepTeal);
     Cav = add_box(Cav, [0, 6.5, 13.7], [24.0, 2.5, 0.4], templeStone);
 
+    % Hanging sapphire/cyan stalactite crystals and moss vines beneath the beam
     vineX = [-5.2, -3.6, -2.1, -0.8, 0.9, 2.4, 3.9];
     vineL = [ 2.4,  3.2,  1.9,  2.8,  2.2,  3.0,  1.8];
     for k = 1:numel(vineX)
@@ -94,6 +123,7 @@ function S = build_chamber4(ax, lite)
         Cav = add_box(Cav, [vx + 0.45, 6.1, 13.6 - vl*0.35], [0.08 0.08 vl*0.7], mossGreen);
     end
 
+    % Tall background ice spires along the distant cavern horizon
     spires = [
         -11.5, 22.5, 3.2, 11.5;  -7.2, 23.5, 2.6, 13.5;  -3.6, 24.0, 2.2, 14.2;
           0.5, 24.2, 2.4, 12.0;   4.5, 23.5, 2.8, 11.2;   9.5, 22.5, 3.4, 10.5;
@@ -112,7 +142,7 @@ function S = build_chamber4(ax, lite)
         Cav = mesh_add(Cav, Vr, Fr, [0.46 0.86 0.98], Mr);
     end
 
-    % Cascading Glacial Waterfall & Distant Ruined Arch
+    % Cascading Glacial Waterfall (with foam splash) & Distant Ruined Arch
     Cav = add_box(Cav, [-5.4, 21.8, 5.2], [1.45, 0.35, 10.8], cyanCrystal);
     Cav = add_box(Cav, [-5.4, 21.6, 5.2], [0.75, 0.38, 10.8], iceGlow);
     [Vw, Fw] = prim_sphere(1.3, 8);
@@ -123,7 +153,7 @@ function S = build_chamber4(ax, lite)
     Cav = add_box(Cav, [-3.0, 20.5, 4.3], [2.70, 0.48, 0.36], slate * 1.15);
     Cav = add_box(Cav, [-3.0, 20.5, 3.7], [2.20, 0.36, 0.22], templeStone * 1.15);
 
-    % Hero Crystal Cluster (Upper Right) & Multi-Shard Slope Bouquets
+    % Hero Crystal Cluster (Upper Right) & Multi-Shard Mossy Slope Bouquets
     Mh  = mtx_translate(8.4, 3.2, 5.8) * mtx_roty(-0.42) * mtx_rotx(0.18);
     Cav = add_crystal(Cav, 1.35, 1.35, 5.2, cyanCrystal, Mh);
     Mh2 = mtx_translate(7.4, 2.2, 4.4) * mtx_roty(-0.52) * mtx_rotx(-0.15);
@@ -154,12 +184,13 @@ function S = build_chamber4(ax, lite)
         Mc2 = mtx_translate(cx + sign(cx)*0.32, cy - 0.28, cz + ch*0.30) * mtx_roty(ry*1.25) * mtx_rotx(rx - 0.18);
         Cav = add_crystal(Cav, cr*0.65, cr*0.65, ch*0.65, iceGlow, Mc2);
 
+        % Add rounded mossy boulder mound at the base of each crystal cluster
         [Vb, Fb] = prim_sphere(cr * 1.95, 7);
         Mb = mtx_translate(cx + sign(cx)*0.4, cy, cz) * mtx_scale(1.35, 1.15, 0.65);
         Cav = mesh_add(Cav, Vb, Fb, mossGreen, Mb);
     end
 
-    % Warm Golden-Amber Spore / Firefly Orbs
+    % Warm Golden-Amber Spore / Firefly Orbs on slender stems
     orbs = [
         -4.2, -2.2, 0.85;   4.3, -1.8, 0.95;
         -4.9,  3.2, 1.25;   4.7,  2.8, 1.35;
@@ -178,7 +209,7 @@ function S = build_chamber4(ax, lite)
         end
     end
 
-    % Crystal Crown Framing the Exit Portal
+    % Crystal Crown Archway Framing the Exit Portal
     for ang = linspace(-0.9, 0.9, 5)
         px = 2.1 * sin(ang);
         pz = 2.3 + 1.8 * cos(ang);
@@ -189,6 +220,7 @@ function S = build_chamber4(ax, lite)
     S.cavern = mesh_patch(ax, Cav, 'none', 0.0);
 
     %% 4. Ancient Mossy-Slate Bridge & Stone Braziers
+    % Build the elevated slate bridge walkway, mossy curbs, cyan inlays, and 6 torch stands
     St = empty_mesh();
     St = add_box(St, [0 5.0 -0.06],    [3.70 26.5 0.16], deepTeal);
     St = add_box(St, [0 5.0  0.03],    [3.46 26.5 0.05], slate);
@@ -207,6 +239,7 @@ function S = build_chamber4(ax, lite)
     S.statics = mesh_patch(ax, St, 'flat', 0.16);
 
     %% 5. Warm Golden-Amber Brazier Flames
+    % Batch all 6 animated brazier flames into one patch for high frame rates
     [Vflame, Fflame] = prim_revolve([0 -0.06; 0.19 0.06; 0.12 0.28; 0 0.54], 6);
     t = (Vflame(:, 3) - min(Vflame(:, 3))) / max(1e-6, max(Vflame(:, 3)) - min(Vflame(:, 3)));
     Cflame = [1.00 0.55 0.10] .* (1 - t) + [1.00 0.92 0.45] .* t;
@@ -222,18 +255,21 @@ function S = build_chamber4(ax, lite)
     S.flame.h = patch('Parent', ax, 'Vertices', Vall, 'Faces', Fall, 'FaceVertexCData', Call, ...
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
-    %% 6. Lights
+    %% 6. Scene Lights
+    % Directional fill light plus dynamic local lights for the torches and open gate
     light('Parent', ax, 'Position', [0 -6 10], 'Style', 'infinite', 'Color', [0.52 0.62 0.72]);
     S.torchLights  = light('Parent', ax, 'Position', [0 4 4], 'Style', 'local', 'Color', [0.45 0.85 1.00]);
     S.gateLight    = light('Parent', ax, 'Position', [0 13.5 2.6], 'Style', 'local', 'Color', [0 0 0]);
     S.crystalLight = S.torchLights;
 
-    %% 7. Portal & Crystal Temple Gate
+    %% 7. Exit Portal & Crystal Sanctum Gate
+    % Glowing ice-white destination sphere behind the gate at Y = 18.5
     [V, F] = prim_sphere(0.90, 10);
     S.portal = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0, 18.5, 2.3), V), ...
         'Faces', F, 'FaceColor', iceGlow, 'EdgeColor', 'none', ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Stone gate jambs, lintel beam, and glowing keystone rune medallion
     Fr = empty_mesh();
     for sd = [-1 1]
         Fr = add_box(Fr, [sd*2.96 0 2.65],    [0.98 1.08 5.30], templeStone);
@@ -253,6 +289,7 @@ function S = build_chamber4(ax, lite)
         'FaceColor', cyanCrystal, 'EdgeColor', iceGlow, 'LineWidth', 1.2, ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Left and right hinged gate doors and sliding golden locking bolts
     for side = {'L', 'R'}
         sd = 1; if side{1} == 'L', sd = -1; end
         Lf = empty_mesh();
@@ -271,19 +308,23 @@ function S = build_chamber4(ax, lite)
         S.gate.(['bolt' side{1}]).h  = mesh_patch(ax, Bt, 'flat', 0.50);
     end
 
-    %% 8. Hidden Panel, Floating Crystal, Explorer & Firefly Spores
+    %% 8. Hidden Panel Text, Floating Crystal of Zero, Explorer & Firefly Spores
+    % Hidden text handles updated by draw_frame for compatibility with other chambers
     S.panelText = gobjects(1, 4);
     for k = 1:4
         S.panelText(k) = text(ax, 2.55, 4.28, 2.70, '', 'Visible', 'off');
     end
 
+    % Spinning cyan Crystal of Zero hovering over the riddle pedestal
     [V, F] = prim_crystal(0.46, 0.46, 0.88);
     S.crystal.V0 = V;
     S.crystal.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', cyanCrystal, ...
         'EdgeColor', iceGlow, 'LineWidth', 1.0, 'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Build the articulated hero explorer Amani
     S = build_explorer(ax, S);
 
+    % 32 drifting golden firefly spores animated by update_scene.m
     ne = 32;
     S.ember.x0 = -7 + 14 * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 28 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);
@@ -291,21 +332,26 @@ function S = build_chamber4(ax, lite)
     S.ember.ph = 6.28    * mod(sin((1:ne) * 4.1414)  * 43758.5453, 1);
     S.ember.h  = plot3(ax, S.ember.x0, S.ember.y0, S.ember.z0, '.', 'Color', amberOrb, 'MarkerSize', 7.0);
 
+    % Hidden halo handle maintained for uniform scene struct layout across chambers
     [V, F] = prim_sphere(0.1, 4);
     S.halo.V0 = V; S.halo.nv = size(V, 1);
     S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, 'Visible', 'off');
 end
 
+%% Local Mesh Helpers
 function M = empty_mesh()
+% EMPTY_MESH  Return an empty mesh struct ready for mesh_add calls.
     M = struct('V', [], 'F', [], 'C', []);
 end
 
 function M = add_box(M, c, sz, col)
+% ADD_BOX  Create a box of size sz=[dx dy dz], translate to center c, and append to M.
     [V, F] = prim_box(sz(1), sz(2), sz(3));
     M = mesh_add(M, V, F, col, mtx_translate(c(1), c(2), c(3)));
 end
 
 function M = add_crystal(M, rx, ry, h, col, T)
+% ADD_CRYSTAL  Create an octahedron crystal, pad triangles to 4-vertex quads, and append to M.
     [V, F] = prim_crystal(rx, ry, h);
     if size(F, 2) == 3
         F = [F, F(:, 3)];

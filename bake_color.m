@@ -1,11 +1,26 @@
 function C = bake_color(P, base, TP, amb)
-% BAKE_COLOR  Compute warm torch-lit vertex colors with subtle cool shadow fill.
-%   P    : N x 3 vertex positions
-%   base : 1 x 3 base RGB color
-%   TP   : K x 3 torch flame positions
-%   amb  : scalar ambient intensity
-%   Author(s): Ahmed Hussein
+% BAKE_COLOR  Compute pre-baked warm torch-lit vertex RGB colours with cool shadow fill.
+%
+%   Calculates inverse-square light falloff from every torch position in TP onto
+%   each 3D vertex in P, blending warm amber torchlight with cool slate-blue
+%   ambient fill so walls, ceilings, and stone tiles render rapidly without
+%   expensive per-frame dynamic lighting.
+%
+%   Inputs:
+%     P    - N-by-3 matrix of 3D vertex coordinates [x, y, z]
+%     base - 1-by-3 base surface RGB colour vector in [0, 1]
+%     TP   - K-by-3 matrix of torch flame positions [x, y, z]
+%     amb  - Scalar ambient shadow fill intensity
+%
+%   Output:
+%     C    - N-by-3 matrix of clamped vertex RGB colours in [0, 1]
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
 
+    % Accumulate inverse-square illumination intensity across all K torches
     n = size(P, 1);
     I = zeros(n, 1);
 
@@ -19,6 +34,7 @@ function C = bake_color(P, base, TP, amb)
     warmLight = [1.00, 0.72, 0.42] .* I;
     coolAmb   = [0.45, 0.55, 0.75] .* amb;
 
+    % Modulate the surface base colour by total light and clamp to valid [0, 1] RGB
     C = base .* (warmLight + coolAmb);
     C = min(max(C, 0), 1);
 end

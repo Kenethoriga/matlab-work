@@ -1,9 +1,26 @@
 function update_scene(S, G, t)
-% UPDATE_SCENE  Animate gate (3-level hierarchy), lifelike explorer + flowing
-%               cape, live flickering torch lights, pulsing portal, breathing
-%               lava, Chamber II volcano eruption, and Chamber III Void.
+% UPDATE_SCENE  Animate the 3-level gate hierarchy, articulated explorer Amani
+%               and her flowing cape, flickering torch lights, pulsing portal,
+%               breathing lava, Chamber II volcano eruption, Chamber III Void
+%               singularity, and Chamber IV Crystal of Zero.
+%
+%   Updates every dynamic 3D mesh in the active chamber each frame using
+%   4x4 homogeneous transformation matrices (mtx_translate, mtx_rotx, mtx_roty,
+%   mtx_rotz, mtx_scale, and mtx_apply) applied to rest-pose vertices (V0).
+%
+%   Inputs:
+%     S - Scene state struct holding graphics handles and rest vertices (V0)
+%     G - Live game state struct (player position, heading, gait phase,
+%         gate open progress, active chamber, shake timer, etc.)
+%     t - Elapsed simulation time in seconds
+%
+%   Authors: Mohamed Abdi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
 
     %% 1. 3-Level Gate Hierarchy: M_gate * M_leaf * M_bolt
+    % Apply a rapid horizontal tremor if the player just entered a wrong answer
     shake = 0;
     if G.shake_t > 0
         shake = 0.08 * sin(t * 55) * G.shake_t;
@@ -17,6 +34,7 @@ function update_scene(S, G, t)
     leafEase  = leafFrac * leafFrac * (3 - 2 * leafFrac);   % smoothstep
     angle     = leafEase * (pi * 0.48);
 
+    % Rotate each gate door around its outer hinge and slide its locking bolt
     for side = {'L', 'R'}
         sd = 1; if side{1} == 'L', sd = -1; end
         hinge = sd * 2.48;
@@ -47,6 +65,7 @@ function update_scene(S, G, t)
     end
 
     %% 2. Lifelike Explorer Movement + Flowing Cape
+    % Compute joint angles for victory cheering, walking stride, or idle breathing
     ph = G.phase;
     if G.cheer
         bob   = abs(sin(t * 7.5)) * 0.22;
@@ -84,11 +103,12 @@ function update_scene(S, G, t)
         capeAng = -0.05 - 0.04 * sin(t * 2.8);  % gentle idle ripple
     end
 
+    % Position and orient Amani's torso root in world space
     M_root = mtx_translate(G.px, G.py, bob) * mtx_rotz(G.heading) * ...
              mtx_rotx(lean) * mtx_roty(sway);
     set(S.char.body.h, 'Vertices', mtx_apply(M_root, S.char.body.V0));
 
-    % Flowing cape child transform
+    % Flowing cape child transform anchored at Amani's shoulders
     if isfield(S.char, 'cape')
         cp = S.char.capePivot;
         M_cape = M_root * mtx_translate(cp(1), cp(2), cp(3)) * ...
@@ -139,6 +159,7 @@ function update_scene(S, G, t)
     end
 
     %% 3. Floating Crystal & Pulsing Portal Glow
+    % Bob and spin the floating riddle crystal and pulse the exit portal brightness
     M_crys = mtx_translate(-2.6, 6.5, 2.0 + 0.22 * sin(t * 2.4)) * mtx_rotz(t * 1.4);
     set(S.crystal.h, 'Vertices', mtx_apply(M_crys, S.crystal.V0));
 
@@ -148,6 +169,7 @@ function update_scene(S, G, t)
     end
 
     %% 4. Live Flickering Torch Lights, Flames & Halos
+    % Stretch each batched flame mesh vertically and modulate local torch light intensity
     nf = S.flame.n; nv = S.flame.nv;
     Vf = zeros(nf * nv, 3);
     for k = 1:nf
@@ -161,6 +183,7 @@ function update_scene(S, G, t)
     end
     set(S.flame.h, 'Vertices', Vf);
 
+    % Update ambient glow halos and drifting air embers in full-detail mode
     if ~S.lite
         nvh = S.halo.nv;
         Vh  = zeros(nf * nvh, 3);

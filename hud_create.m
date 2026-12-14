@@ -1,7 +1,25 @@
 function H = hud_create(fig)
 % HUD_CREATE  High-legibility carved-stone & gold temple HUD with italic story
 %             scrolls, balanced chamber scaling & clickable bottom controls.
+%
+%   Builds the full 2D heads-up display (HUD) overlay on top of the 3D
+%   figure window, including the header bar, four chamber seal pips,
+%   recording badge, Glory score counter, gilded riddle dialogue card,
+%   clickable bottom shortcut bar, and animated story/victory scrolls.
+%
+%   Input:
+%     fig - Parent MATLAB figure handle hosting the 3D scene
+%
+%   Output:
+%     H   - Struct containing all 2D graphics handles and story text strings
+%           used by hud_update.m
+%
+%   Author(s): Ahmed Hussein
+%   Course:    3D Computer Graphics & Interactive Simulation
+%   Project:   Amani: 3D Chamber Adventure
+%   Date:      December 2026
 
+    % Base temple colour palette and decorative separator symbol
     gold      = [0.99 0.85 0.48];
     goldB     = [0.56 0.36 0.12];
     goldD     = [0.62 0.48 0.22];
@@ -10,16 +28,19 @@ function H = hud_create(fig)
     dark      = [0.032 0.029 0.038];
     mid       = dotchar();
 
+    % Create full-window normalized overlay axes (HitTest off so 3D mouse orbit works)
     H.ax = axes('Parent', fig, 'Position', [0 0 1 1], 'XLim', [0 1], 'YLim', [0 1], ...
         'Visible', 'off', 'HitTest', 'off');
     hold(H.ax, 'on');
 
+    % Handle groups used at the end for font family assignment and resizing
     titleGrp  = gobjects(0);
     scrollGrp = gobjects(0);
     hudGrp    = gobjects(0);
     mathGrp   = gobjects(0);
 
     %% 1. Wrong-Answer Crimson Screen Border Flash
+    % Hollow rectangular frame around the viewport edges that flashes on wrong answers
     flashV = [0 0; 1 0; 1 1; 0 1; 0.012 0.076; 0.988 0.076; 0.988 0.872; 0.012 0.872];
     flashF = [1 2 6 5; 2 3 7 6; 3 4 8 7; 4 1 5 8];
     H.wrongFlash = patch('Parent', H.ax, 'Vertices', flashV, 'Faces', flashF, ...
@@ -27,6 +48,7 @@ function H = hud_create(fig)
         'HitTest', 'off', 'Visible', 'off');
 
     %% 2. Top Header Ribbon, Bottom Bar & Corner Brackets
+    % Draw dark stone background bars, gilded divider lines, and four corner ornaments
     rectp(H.ax, 0, 0.872, 1, 0.128, [0.026 0.023 0.032], 1.0, 'none');
     rectp(H.ax, 0, 0.924, 1, 0.076, [0.018 0.016 0.024], 1.0, 'none');
     rectp(H.ax, 0, 0,     1, 0.076, dark, 1.0, 'none');
@@ -42,6 +64,7 @@ function H = hud_create(fig)
     corner(H.ax, 0.994, 0.991, -1, -1, gold * 0.88, 0.020, 0.042);
 
     %% 3. Main Header, Subtitle & Quest
+    % Beveled game title, current chamber subtitle, and active quest objective
     [tSh, tBv, H.title] = bevel_text(H.ax, 0.024, 0.960, ...
         'MATH TEMPLE RUN', 20.5, gold, goldB, 'left');
     titleGrp = [titleGrp, tSh, tBv, H.title];
@@ -58,6 +81,7 @@ function H = hud_create(fig)
     hudGrp = [hudGrp, H.subSh, H.sub, H.questSh, H.quest];
 
     %% 4. Four Chamber Seals (Top Center) & Recording Indicator
+    % Four diamond badges tracking progress across Chambers I-IV plus MP4 recording tag
     H.pip = gobjects(1, 4);
     px = [0.422 0.474 0.526 0.578];
     rn = {'I', 'II', 'III', 'IV'};
@@ -78,6 +102,7 @@ function H = hud_create(fig)
     hudGrp(end+1) = H.recBadge;
 
     %% 5. Glory Counter, Stats & Camera Label
+    % Top-right score readout, attempts/timer line, and active camera mode label
     [H.scoreSh, H.scoreBv, H.score] = bevel_text(H.ax, 0.976, 0.960, ...
         'GLORY 0', 20.0, [1.0 0.91 0.54], goldB, 'right');
     titleGrp = [titleGrp, H.scoreSh, H.scoreBv, H.score];
@@ -91,6 +116,7 @@ function H = hud_create(fig)
     hudGrp(end+1) = H.view;
 
     %% 6. Message, "Seal Broken" Banner & Walk Prompt (Clear of Quest Text)
+    % Center-screen feedback toast, gate-unlock banner, and movement hint bar
     H.msg = text(H.ax, 0.5, 0.782, '', 'Color', parchment, 'FontSize', 13.0, 'FontWeight', 'bold', ...
         'HorizontalAlignment', 'center', 'Interpreter', 'none', 'BackgroundColor', [0.045 0.042 0.052], ...
         'EdgeColor', gold * 0.85, 'Margin', 6, 'LineWidth', 1.4, 'HitTest', 'off', 'Visible', 'off');
@@ -107,10 +133,12 @@ function H = hud_create(fig)
     hudGrp = [hudGrp, H.msg, H.walk];
 
     %% 7. Gilded Riddle Tablet (Left Panel — Clean Minimal & Fullscreen Fit)
+    % Left-side interactive puzzle card displayed when Amani approaches a sign
     x0 = 0.015; y0 = 0.092; w = 0.392; h = 0.550;
     cx = x0 + w / 2;
     P  = gobjects(1, 0);
 
+    % Drop shadow, gradient tablet frame, and inner border
     P(end+1) = tablet(H.ax, x0 + 0.005, y0 - 0.008, w, h, 0.012, [0.01 0.01 0.012], 1.0, 'none', 0.5);
     H.cardOuter = grad_tablet(H.ax, x0, y0, w, h, 0.012, ...
         [0.145 0.122 0.098], [0.048 0.043 0.048], 1.0, gold * 0.92, 1.8);
@@ -120,6 +148,7 @@ function H = hud_create(fig)
         0.008, 'none', 0.0, goldD * 0.85, 0.8);
     P(end+1) = H.cardInner;
 
+    % Puzzle header, chamber topic, atmospheric whisper, and ornamental divider
     H.cHead = text(H.ax, cx, y0 + h - 0.040, '', 'Color', gold, 'FontSize', 15.2, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     titleGrp(end+1) = H.cHead; P(end+1) = H.cHead;
@@ -138,6 +167,7 @@ function H = hud_create(fig)
     H.cardGem = diamond(H.ax, cx, yd, 0.006, 0.010, gold, gold);
     P(end+1) = H.cardGem;
 
+    % Puzzle equations/vectors, question prompt, input box, and hint line
     H.cA = text(H.ax, cx, y0 + 0.334, '', 'Color', [1.0 0.98 0.93], 'FontSize', 15.5, ...
         'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none', 'HitTest', 'off');
     H.cB = text(H.ax, cx, y0 + 0.272, '', 'Color', [0.95 0.97 1.00], 'FontSize', 15.5, ...
@@ -169,6 +199,7 @@ function H = hud_create(fig)
     H.cardParts = P;
 
     %% 8. Clean Bottom Control Bar (Bold Readable Text + Mouse Click Zones)
+    % Bottom hotkey legend paired with invisible clickable hitboxes for mouse users
     diamond(H.ax, 0.015, 0.038, 0.005, 0.009, gold, goldD);
     diamond(H.ax, 0.985, 0.038, 0.005, 0.009, gold, goldD);
 
@@ -198,6 +229,7 @@ function H = hud_create(fig)
     end
 
     %% 9. Story Opening Screens (Bold Italic Serif Text)
+    % Full-screen narrative scroll copy for Chambers I-IV and the final victory epilogue
     nl = char(10);
     H.storyText = ['Long ago, the mathematicians of the Rift built a temple of stone' nl ...
         'and sealed every chamber behind a gate that listens for one thing:' nl ...
@@ -233,6 +265,7 @@ function H = hud_create(fig)
         'yielded their secrets, unveiling the radiant Crystal of Zero.' nl nl ...
         'The Math Temple remembers your name forever, seeker.'];
 
+    % Build decorative parchment scroll backdrop, title, body text, and prompt bar
     I = gobjects(1, 0);
     I(end+1) = rectp(H.ax, 0, 0, 1, 1, [0.015 0.012 0.016], 1.0, 'none');
 
@@ -287,6 +320,7 @@ function H = hud_create(fig)
     set(H.intro, 'Visible', 'off');
 
     %% 10. Apply Classic Wide Bold Font Stack + Balanced Window Scaling
+    % Assign cross-platform serif/sans/monospace fonts and attach resize scaling callback
     try
         fonts = listfonts;
         fTitle  = pickfont(fonts, {'Palatino Linotype', 'Book Antiqua', 'Georgia', 'Times New Roman'});
@@ -313,6 +347,7 @@ end
 
 %% Local Helpers
 function rescale_hud_fonts(fig, ax)
+% RESCALE_HUD_FONTS  Proportionally scale all HUD text sizes when the window resizes.
     try
         if ~ishandle(fig) || ~ishandle(ax), return; end
         pos = getpixelposition(fig);
@@ -329,12 +364,14 @@ function rescale_hud_fonts(fig, ax)
 end
 
 function queue_ui_cmd(fig, cmd)
+% QUEUE_UI_CMD  Store a clicked bottom-bar shortcut command on the figure for the main loop.
     if ~isempty(cmd) && ishandle(fig)
         setappdata(fig, 'uiCmd', cmd);
     end
 end
 
 function [hSh, hBv, hMain] = bevel_text(ax, x, y, str, fsize, topCol, bevCol, align)
+% BEVEL_TEXT  Create 3-layer engraved text (drop shadow, bevel edge, and main face).
     hSh   = text(ax, x + 0.0022, y - 0.0026, str, 'Color', [0 0 0], ...
         'FontSize', fsize, 'FontWeight', 'bold', 'HorizontalAlignment', align, 'Interpreter', 'none', 'HitTest', 'off');
     hBv   = text(ax, x + 0.0008, y - 0.0010, str, 'Color', bevCol, ...
@@ -344,6 +381,7 @@ function [hSh, hBv, hMain] = bevel_text(ax, x, y, str, fsize, topCol, bevCol, al
 end
 
 function f = pickfont(fonts, wanted)
+% PICKFONT  Return the first available system font from a prioritized preference list.
     f = '';
     for c = wanted
         if any(strcmp(fonts, c{1})), f = c{1}; return; end
@@ -351,11 +389,13 @@ function f = pickfont(fonts, wanted)
 end
 
 function h = rectp(ax, x, y, w, hgt, col, alpha, edge)
+% RECTP  Draw a solid 2D rectangle patch in normalized HUD coordinates.
     h = patch('Parent', ax, 'XData', [x x+w x+w x], 'YData', [y y y+hgt y+hgt], ...
         'FaceColor', col, 'FaceAlpha', max(alpha, 0.001), 'EdgeColor', edge, 'HitTest', 'off');
 end
 
 function h = tablet(ax, x, y, w, hgt, c, col, alpha, edge, lw)
+% TABLET  Draw a chamfered octagonal stone panel in normalized HUD coordinates.
     cy = c * 1.5;
     X = [x+c, x+w-c, x+w, x+w, x+w-c, x+c, x, x];
     Y = [y, y, y+cy, y+hgt-cy, y+hgt, y+hgt, y+hgt-cy, y+cy];
@@ -364,6 +404,7 @@ function h = tablet(ax, x, y, w, hgt, c, col, alpha, edge, lw)
 end
 
 function h = grad_tablet(ax, x, y, w, hgt, c, topCol, botCol, alpha, edge, lw)
+% GRAD_TABLET  Draw a chamfered octagonal panel with vertical top-to-bottom colour shading.
     cy = c * 1.5;
     X = [x+c, x+w-c, x+w, x+w, x+w-c, x+c, x, x]';
     Y = [y, y, y+cy, y+hgt-cy, y+hgt, y+hgt, y+hgt-cy, y+cy]';
@@ -375,11 +416,13 @@ function h = grad_tablet(ax, x, y, w, hgt, c, topCol, botCol, alpha, edge, lw)
 end
 
 function h = diamond(ax, x, y, dx, dy, col, edge)
+% DIAMOND  Draw a 4-point diamond ornament centered at (x, y).
     h = patch('Parent', ax, 'XData', [x x+dx x x-dx], 'YData', [y+dy y y-dy y], ...
         'FaceColor', col, 'EdgeColor', edge, 'LineWidth', 1.1, 'HitTest', 'off');
 end
 
 function corner(ax, x, y, sx, sy, col, lx, ly)
+% CORNER  Draw an L-shaped gilded corner bracket at (x, y) oriented by signs (sx, sy).
     line(ax, [x x + sx * lx], [y y], 'Color', col, 'LineWidth', 1.6);
     line(ax, [x x], [y y + sy * ly], 'Color', col, 'LineWidth', 1.6);
 end

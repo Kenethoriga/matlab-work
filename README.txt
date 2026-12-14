@@ -1,8 +1,28 @@
 ================================================================================
-MATH TEMPLE RUN — Complete 4-Chamber Edition
+MATH TEMPLE RUN — Amani: 3D Chamber Adventure (Complete 4-Chamber Edition)
 SCS3301 Computer Graphics, University of Nairobi
-Authors: <add group member names>
+Authors: Ahmed Hussein, Mohamed Abdi, Abdullahi
 ================================================================================
+
+GROUP MEMBERS & MODULE RESPONSIBILITIES
+--------------------------------------------------------------------------------
+- Ahmed Hussein:  Core game loop & architecture (run_project.m, Play_Game.m,
+                  Play_Mac_Optimized.m), HUD & Liquid-Glass UI (hud_create.m,
+                  hud_update.m), background music (bgm_play.m), camera system
+                  (view_set.m), and mesh batching helpers (mesh_add.m,
+                  mesh_patch.m).
+- Mohamed Abdi:   Custom 4x4 homogeneous transformation library (mtx_translate.m,
+                  mtx_scale.m, mtx_rotx.m, mtx_roty.m, mtx_rotz.m, mtx_apply.m),
+                  articulated explorer rig (build_explorer.m), surface of
+                  revolution helper (prim_revolve.m), and real-time animation
+                  hierarchy (update_scene.m).
+- Abdullahi:      Four-chamber 3D environments (build_scene.m, build_chamber2.m,
+                  build_chamber3.m, build_chamber4.m), 3D geometry primitives
+                  (prim_box.m, prim_cylinder.m, prim_sphere.m, prim_capsule.m,
+                  prim_crystal.m), procedural rock & baked lighting
+                  (rock_noise.m, bake_color.m), math puzzle engine
+                  (puzzle_new.m), procedural SFX (sfx_play.m), and universal
+                  debug runner (run_debug.m).
 
 HOW TO RUN (MATLAB — no toolboxes required)
 --------------------------------------------------------------------------------
@@ -67,7 +87,7 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
        carpet with gold trim, carved columns, rune tablets, banners, floating
        cyan rune crystal, and astrolabe portal.
      - Chamber II (The Inferno): Sunken molten lava chasm, crimson volcanic
-       ground, 7 faceted open-crater volcanoes with an erupting caldera jet and
+       ground, 5 sculpted open-crater volcanoes with an erupting caldera jet and
        lava bombs, spiked gothic obsidian archway, and iron braziers.
      - Chamber III (The Void): Multi-tone starfield, swirling cosmic vortex,
        ringed gas giant, ice moon, streaking comet, spinning 3-ring singularity,
@@ -114,10 +134,10 @@ TECHNICAL IMPLEMENTATION (What the Project Demonstrates)
      - Wrong: warning message appears, camera shakes, a crimson screen-border
        flash triggers, and a step-by-step hint unlocks after two misses.
      - Audio: Synthesized per-chamber stereo ambient loops (bgm_play.m, also
-       supports custom chamber1..4.mp3/.wav files) plus a zero-lag polyphonic
-       audioplayer SFX bank (sfx_play.m) with stride-synced footsteps, victory
-       arpeggios, gate bolt/rumble mechanics, and chamber transition sweeps,
-       toggleable anytime with M.
+       supports custom chamber1..4.mp3/.wav files) plus procedural base-MATLAB
+       sound effects (sfx_play.m) with stride-synced footsteps, victory
+       chimes, gate stone rumble, and chamber transition sweeps, toggleable
+       anytime with M.
 
 6. Cameras, Wireframe Inspector & Built-In Video Capture (view_set.m,
    run_project.m, run_debug.m)
@@ -208,7 +228,7 @@ PROJECT FILES
   hud_create.m / hud_update.m Carved-gold temple HUD & Liquid-Glass riddle cards
   puzzle_new.m                Randomized math riddle generator (Chambers I–IV)
   bgm_play.m                  Synthesized per-chamber ambient background music
-  sfx_play.m                  Polyphonic audioplayer SFX (footsteps, gate, chimes)
+  sfx_play.m                  Procedural base-MATLAB SFX (footsteps, gate, chimes)
   bake_color.m, rock_noise.m  Procedural cave geometry & warm/cool lighting
   mtx_*.m                     Custom 4x4 homogeneous transform matrices
   prim_*.m                    3D primitives (box, cylinder, sphere, capsule,

@@ -1,21 +1,46 @@
 function S = build_scene(ax, lite)
-% BUILD_SCENE  Chamber I: Grand Ancient Temple Corridor (Upgraded & FPS-Optimized).
-%              Carved hieroglyphic wall tablets, crimson-gold temple banners,
-%              astrolabe portal sanctuary, and fast low-poly flat/interp meshes.
+% BUILD_SCENE  Build Chamber I: Grand Ancient Temple Corridor (The Gate of Direction).
+%
+%   Constructs the opening stone temple hall featuring sculpted rock walls and
+%   vaulted ceiling with pre-baked torch illumination, a tiled stone floor with
+%   a crimson-and-gold royal carpet, a sacred astrolabe portal sanctuary, carved
+%   wall rune tablets, hanging crimson banners, six wall-mounted flickering
+%   torches, the monumental tiered temple gate with studded wooden doors, the
+%   floating cyan rune crystal, the articulated explorer Amani, and drifting
+%   golden embers.
+%
+%   Inputs:
+%     ax   - Target MATLAB 3D axes handle where Chamber I is rendered
+%     lite - Logical flag; true uses coarser wall/floor grids and hides embers
+%            for smoother frame rates on slower computers
+%
+%   Output:
+%     S    - Scene state struct containing graphics handles and rest-pose
+%            vertices (V0) for all animated torches, gate leaves, bolts,
+%            crystal, embers & Amani
+%
+%   Authors: Abdullahi
+%   Course:  3D Computer Graphics & Interactive Simulation
+%   Project: Amani: 3D Chamber Adventure
+%   Date:    December 2026
 
+    % Default to full visual detail when lite argument is omitted
     if nargin < 2, lite = false; end
     S.lite = lite;
 
+    % Configure 3D world bounds, true 1:1:1 aspect ratio, and perspective camera
     set(ax, 'XLim', [-5.5 5.5], 'YLim', [-10 23], 'ZLim', [0 7], ...
         'DataAspectRatio', [1 1 1], 'Projection', 'perspective', ...
         'Visible', 'off', 'SortMethod', 'depth', 'Clipping', 'off');
     hold(ax, 'on');
 
+    % Six wall-mounted torch sconce positions along the left and right walls
     TP = [-4.0  1 3.35;  4.0  1 3.35;
           -4.0  6 3.35;  4.0  6 3.35;
           -4.0 14 3.35;  4.0 14 3.35];
     S.TP = TP;
 
+    % Ancient temple sandstone, bronze, gold, and crimson colour palette
     rock    = [0.54 0.41 0.30];
     stone   = [0.48 0.43 0.36];
     stoneD  = [0.32 0.28 0.24];
@@ -25,6 +50,7 @@ function S = build_scene(ax, lite)
     runeCyan= [0.34 0.88 1.00];
 
     %% 1. Sculpted Rock Walls & Vaulted Ceiling
+    % Displace side walls and ceiling with multi-octave rock noise and pre-bake torch light
     nw = 44 - 14 * lite;
     nz = 14 - 4  * lite;
     [Y, Z] = meshgrid(linspace(-10, 23, nw), linspace(0, 6.6, nz));
@@ -44,6 +70,7 @@ function S = build_scene(ax, lite)
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none');
 
     %% 2. Stone Floor, Royal Crimson Carpet & Gold Medallions
+    % Build tiled floor grid with subtle per-tile colour variation and baked torch falloff
     tile = 0.75 + 0.5 * lite;
     [X, Y] = meshgrid(-5:tile:5, -10:tile:23);
     Z = zeros(size(X));
@@ -53,6 +80,7 @@ function S = build_scene(ax, lite)
     yc = Y(:) + tile / 2;
     base = repmat([0.45 0.38 0.30], numel(X), 1);
 
+    % Paint central red carpet runner, gold borders, and repeating gold floor medallions
     carpet = abs(xc) < 1.02;
     trim   = abs(xc) >= 1.02 & abs(xc) < 1.34;
     medall = abs(xc) < 0.35 & abs(mod(yc + 1.5, 4.0) - 2.0) < 0.35;
@@ -66,6 +94,7 @@ function S = build_scene(ax, lite)
         'EdgeColor', 'none', 'FaceLighting', 'none');
 
     %% 3. Sacred Portal Sanctuary & Closed End-Wall
+    % Construct the raised altar dais, twin portal pillars, glowing orb pedestals & gold ring
     EndM = empty_mesh();
     EndM = add_box(EndM, [0 21.8 3.3],  [11.0 0.8 6.8], stoneD * 0.85);
     EndM = add_box(EndM, [0 21.3 0.45], [10.4 0.5 0.90], stoneD);
@@ -91,6 +120,7 @@ function S = build_scene(ax, lite)
     EndM = mesh_add(EndM, Vr, Fr, gold * 0.92, mtx_translate(0, 19.35, 2.25) * mtx_rotx(pi/2));
     S.sanctuary = mesh_patch(ax, EndM, 'flat', 0.20);
 
+    % Glowing golden astrolabe portal disc at the far end of the corridor
     [V, F] = prim_cylinder(1.32, 0.12, 16);
     V = mtx_apply(mtx_translate(0, 19.22, 2.25) * mtx_rotx(pi/2), V);
     S.portal = patch('Parent', ax, 'Vertices', V, 'Faces', F, ...
@@ -98,6 +128,7 @@ function S = build_scene(ax, lite)
         'FaceLighting', 'none', 'Clipping', 'off');
 
     %% 4. Ornate Columns, Carved Wall Rune Tablets, Banners & Torch Sconces
+    % Merge all static architectural props into a single patch for maximum FPS
     St = empty_mesh();
     for sd = [-1 1]
         St = add_box(St, [sd*1.48 5.0 0.05], [0.22 28.0 0.10], stoneD);
@@ -105,20 +136,20 @@ function S = build_scene(ax, lite)
         St = add_box(St, [sd*4.52 5.0 4.85], [0.16 28.0 0.12], gold * 0.85);
     end
 
-    % Carved Stone Rune Tablets & Hanging Crimson Banners along the Walls
+    % Carved Stone Rune Tablets with glowing cyan mathematical bars along both walls
     for yw = [-0.5, 4.8, 12.2]
         for sd = [-1 1]
             wx = sd * 4.46;
             St = add_box(St, [wx yw 3.15],            [0.14 1.35 2.15], stoneD);
             St = add_box(St, [wx - sd*0.05 yw 3.15], [0.06 1.15 1.92], gold * 0.82);
             St = add_box(St, [wx - sd*0.07 yw 3.15], [0.04 0.95 1.72], stone * 0.78);
-            % Glowing cyan mathematical rune bars inside each stone tablet
             St = add_box(St, [wx - sd*0.09 yw 3.55], [0.03 0.55 0.08], runeCyan);
             St = add_box(St, [wx - sd*0.09 yw 3.15], [0.03 0.08 0.65], gold);
             St = add_box(St, [wx - sd*0.09 yw 2.75], [0.03 0.55 0.08], runeCyan);
         end
     end
 
+    % Three pairs of gold-banded stone columns, ceiling beams, and crimson temple banners
     for yb = [-3 3 17]
         St = add_box(St, [0 yb 6.02], [10.0 0.76 0.70], stone);
         St = add_box(St, [0 yb 5.62], [9.6  0.82 0.10], gold * 0.85);
@@ -143,12 +174,13 @@ function S = build_scene(ax, lite)
         end
     end
 
-    % Pedestal ring under the floating cyan crystal (at x=-2.6, y=6.5)
+    % Tiered stone-and-gold pedestal ring beneath the floating cyan crystal
     [V, F] = prim_cylinder(0.55, 0.14, 12);
     St = mesh_add(St, V, F, stoneD, mtx_translate(-2.6, 6.5, 0.07));
     [V, F] = prim_cylinder(0.42, 0.22, 12);
     St = mesh_add(St, V, F, gold * 0.85, mtx_translate(-2.6, 6.5, 0.22));
 
+    % Iron wall brackets, wooden shafts, and bronze torch cups for all 6 sconces
     for k = 1:size(TP, 1)
         sx = sign(TP(k, 1));
         St = add_box(St, [sx*4.35 TP(k,2) 2.35], [0.52 0.12 0.12], [0.16 0.14 0.13]);
@@ -160,6 +192,7 @@ function S = build_scene(ax, lite)
     S.statics = mesh_patch(ax, St, 'flat', 0.20);
 
     %% 5. Torch Flames
+    % Build layered outer orange and inner white-gold flame geometry batched into one patch
     [Vo, Fo] = prim_revolve([0 -0.10; 0.09 -0.07; 0.14 0.02; 0.12 0.14; 0.06 0.26; 0 0.42], 8);
     [Vi, Fi] = prim_revolve([0 -0.06; 0.05 -0.02; 0.07 0.06; 0.04 0.16; 0 0.28], 8);
     Vflame = [Vo; Vi];
@@ -180,6 +213,7 @@ function S = build_scene(ax, lite)
         'FaceColor', 'interp', 'EdgeColor', 'none', 'FaceLighting', 'none', 'Clipping', 'off');
 
     %% 6. Streamlined Lights (4 Total -> Fast + Crisp Amani)
+    % Directional fill light plus local flickering torch and gate reveal lights
     light('Parent', ax, 'Position', [0 -6 10], 'Style', 'infinite', 'Color', [0.46 0.50 0.60]);
     S.torchLights = gobjects(1, 2);
     S.torchLights(1) = light('Parent', ax, 'Position', [-3.5 1 3.6], 'Style', 'local', 'Color', [1.0 0.64 0.32]);
@@ -188,6 +222,7 @@ function S = build_scene(ax, lite)
     S.crystalLight = S.torchLights(1);
 
     %% 7. Monumental Tiered Temple Gate
+    % Construct the stone gate frame, stepped lintel, gold finials, and seal medallion
     Fr = empty_mesh();
     for sd = [-1 1]
         Fr = add_box(Fr, [sd*2.96 -0.05 0.18], [1.24 1.28 0.36], stoneD);
@@ -217,12 +252,14 @@ function S = build_scene(ax, lite)
     S.gate.frame.h  = mesh_patch(ax, struct('V', mtx_apply(mtx_translate(0,10,0), Fr.V), ...
         'F', Fr.F, 'C', Fr.C), 'flat', 0.18);
 
+    % Glowing crimson-and-gold keystone rune that shifts to emerald when solved
     [V, F] = prim_cylinder(0.37, 0.10, 16);
     V = mtx_apply(mtx_translate(0, -0.76, 5.34) * mtx_rotx(pi/2), V);
     S.rune = patch('Parent', ax, 'Vertices', mtx_apply(mtx_translate(0,10,0), V), 'Faces', F, ...
         'FaceColor', [0.92 0.18 0.12], 'EdgeColor', [1.0 0.72 0.32], 'LineWidth', 1.1, ...
         'FaceLighting', 'none', 'Clipping', 'off');
 
+    % Left and right hinged timber doors with bronze panels, iron straps, gold rivets & bolts
     wood = [0.38 0.22 0.11]; iron = [0.14 0.13 0.15];
     for side = {'L', 'R'}
         sd = 1; if side{1} == 'L', sd = -1; end
@@ -258,6 +295,7 @@ function S = build_scene(ax, lite)
     end
 
     %% 8. Hidden Right-Side Board Compatibility
+    % Hidden placeholder patches/texts kept for uniform draw_frame compatibility
     [Vb, Fb] = prim_box(2.58, 0.12, 1.88);
     S.panelBorder = patch('Parent', ax, 'Vertices', Vb, 'Faces', Fb, 'Visible', 'off');
     S.panel       = patch('Parent', ax, 'Vertices', Vb, 'Faces', Fb, 'Visible', 'off');
@@ -267,6 +305,7 @@ function S = build_scene(ax, lite)
     end
 
     %% 9. Floating Cyan Rune Crystal
+    % Spinning faceted crystal hovering above the stone pedestal
     [V, F] = prim_crystal(0.44, 0.44, 0.82);
     S.crystal.V0 = V;
     S.crystal.h  = patch('Parent', ax, 'Vertices', V, 'Faces', F, 'FaceColor', [0.35 0.90 1.0], ...
@@ -276,6 +315,7 @@ function S = build_scene(ax, lite)
     S = build_explorer(ax, S);
 
     %% 11. Lightweight Embers & Hidden Halos
+    % 40 rising golden dust motes animated by update_scene.m
     ne = 40;
     S.ember.x0 = -4 + 8  * mod(sin((1:ne) * 12.9898) * 43758.5453, 1);
     S.ember.y0 = -8 + 30 * mod(sin((1:ne) * 78.233)  * 43758.5453, 1);
@@ -283,20 +323,25 @@ function S = build_scene(ax, lite)
     S.ember.ph = 6.28    * mod(sin((1:ne) * 4.1414)  * 43758.5453, 1);
     S.ember.h  = plot3(ax, S.ember.x0, S.ember.y0, S.ember.z0, '.', 'Color', [1 0.80 0.40], 'MarkerSize', 7);
 
+    % Hidden halo handle maintained for uniform scene struct layout across chambers
     [V, F] = prim_sphere(0.1, 4);
     S.halo.V0 = V; S.halo.nv = size(V, 1);
     S.halo.h  = patch('Parent', ax, 'Vertices', repmat(V, nf, 1), 'Faces', F, 'Visible', 'off');
 
+    % Hide floating embers in lite mode to keep frame rates smooth
     if lite
         set(S.ember.h, 'Visible', 'off');
     end
 end
 
+%% Local Mesh Helpers
 function M = empty_mesh()
+% EMPTY_MESH  Return an empty mesh struct ready for mesh_add calls.
     M = struct('V', [], 'F', [], 'C', []);
 end
 
 function M = add_box(M, c, sz, col)
+% ADD_BOX  Create a box of size sz=[dx dy dz], translate to center c, and append to M.
     [V, F] = prim_box(sz(1), sz(2), sz(3));
     M = mesh_add(M, V, F, col, mtx_translate(c(1), c(2), c(3)));
 end
